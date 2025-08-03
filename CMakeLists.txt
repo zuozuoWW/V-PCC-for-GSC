@@ -28,13 +28,15 @@ OPTION( ENABLE_PAPI_PROFILING     "Enable PAPI profiling"                       
 OPTION( BITSTREAM_TRACE           "Enable bitstream traces"                                 FALSE )
 OPTION( CODEC_TRACE               "Enable encoder and decoder process traces"               FALSE )
 OPTION( SEI_TRACE                 "Enable SEI bitstream traces"                             FALSE )
-OPTION( CONFORMANCE_TRACE         "Enable conformance traces"                               TRUE  )
+OPTION( CONFORMANCE_TRACE         "Enable conformance traces"                               FALSE  )
 
 ## CLANG-TIDY CHECK
 set( CMAKE_CXX_STANDARD            14 )
 set( CMAKE_CXX_STANDARD_REQUIRED   ON )
 set( CMAKE_EXPORT_COMPILE_COMMANDS ON )
 set( CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CMAKE_SOURCE_DIR}/dependencies/cmake")
+
+set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static-libstdc++")
 
 IF( ENABLE_PAPI_PROFILING )
   INCLUDE( ${CMAKE_SOURCE_DIR}/dependencies/cmake/papi.cmake ) 

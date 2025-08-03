@@ -266,8 +266,12 @@ void PCCBitstreamWriter::videoSubStream( PCCHighLevelSyntax& syntax,
   } else if ( V3CUnitType == V3C_AVD ) {
     if ( sps.getAttributeInformation( atlasIndex ).getAttributeCount() > 0 ) {
       if ( vuh.getAuxiliaryVideoFlag() ) {
-        auto attributeIndex = static_cast<PCCVideoType>( VIDEO_ATTRIBUTE_RAW + vuh.getAttributeDimensionIndex() );
-        TRACE_BITSTREAM( "Attribute RAW, PARTITION: %d\n", vuh.getAttributeDimensionIndex() );
+        int          attrIndex  = vuh.getAttributeIndex();
+        int          attrPartitionIndex = vuh.getAttributeDimensionIndex();
+        int          attrTypeId = sps.getAttributeInformation( atlasIndex ).getAttributeTypeId( attrIndex );
+        PCCVideoType attributeIndex     = getAttributeTypeRaw( attrTypeId, attrPartitionIndex );
+        std::string  attributeName      = getAttributeName( attrTypeId );
+        TRACE_BITSTREAM( "Attribute %s RAW, PARTITION: %d\n", attributeName, vuh.getAttributeDimensionIndex() );
         bitstream.writeVideoStream( syntax.getVideoBitstream( attributeIndex ) );
         bistreamStat.setVideoBinSize( attributeIndex, syntax.getVideoBitstream( attributeIndex ).size() );
       } else {
@@ -278,8 +282,12 @@ void PCCBitstreamWriter::videoSubStream( PCCHighLevelSyntax& syntax,
           bitstream.writeVideoStream( syntax.getVideoBitstream( attributeIndex ) );
           bistreamStat.setVideoBinSize( attributeIndex, syntax.getVideoBitstream( attributeIndex ).size() );
         } else {
-          auto attributeIndex = static_cast<PCCVideoType>( VIDEO_ATTRIBUTE + vuh.getAttributeDimensionIndex() );
-          TRACE_BITSTREAM( "Attribute PARTITION: %d\n", vuh.getAttributeDimensionIndex() );
+          int          attrIndex          = vuh.getAttributeIndex();
+          int          attrPartitionIndex = vuh.getAttributeDimensionIndex();
+          int          attrTypeId         = sps.getAttributeInformation( atlasIndex ).getAttributeTypeId( attrIndex );
+          PCCVideoType attributeIndex = getAttributeType( attrTypeId, attrPartitionIndex );
+          std::string  attributeName      = getAttributeName( attrTypeId );
+          TRACE_BITSTREAM( "Attribute %s PARTITION: %d\n", attributeName, vuh.getAttributeDimensionIndex() );
           bitstream.writeVideoStream( syntax.getVideoBitstream( attributeIndex ) );
           bistreamStat.setVideoBinSize( attributeIndex, syntax.getVideoBitstream( attributeIndex ).size() );
         }

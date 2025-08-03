@@ -53,6 +53,7 @@ PCCEncoderParameters::PCCEncoderParameters() {
   startFrameNumber_                    = 0;
   frameCount_                          = 300;
   groupOfFramesSize_                   = 32;
+  attributeBitDepth_                    = 8;
   colorTransform_                      = COLOR_TRANSFORM_NONE;
   colorSpaceConversionPath_            = {};
   colorSpaceConversionConfig_          = {};
@@ -122,6 +123,11 @@ PCCEncoderParameters::PCCEncoderParameters() {
   attributeQP_                             = 43;
   auxGeometryQP_                           = 0;
   auxAttributeQP_                          = 0;
+  auxAttributeScaleQP_                     = 0;
+  auxAttributeRotationQP_                  = 0;
+  auxAttributeShDcQP_                      = 0;
+  auxAttributeShAcQP_                      = 0;
+  auxAttributeOpacityQP_                   = 0;
   geometryConfig_                          = {};
   geometry0Config_                         = {};
   geometry1Config_                         = {};
@@ -134,6 +140,12 @@ PCCEncoderParameters::PCCEncoderParameters() {
   useRawPointsSeparateVideo_               = false;
   geometryAuxVideoConfig_                  = {};
   attributeAuxVideoConfig_                 = {};
+  attributeScaleAuxVideoConfig_            = {};
+  attributeRotation0AuxVideoConfig_        = {};
+  attributeRotation1AuxVideoConfig_        = {};
+  attributeShDcAuxVideoConfig_             = {};
+  attributeShAcAuxVideoConfig_             = {};
+  attributeOpacityAuxVideoConfig_          = {};
   nbThread_                                = 1;
   keepIntermediateFiles_                   = false;
   absoluteD1_                              = false;
@@ -275,6 +287,17 @@ PCCEncoderParameters::PCCEncoderParameters() {
   shvcLayerIndex_ = 8;
   shvcRateX_      = 0;
   shvcRateY_      = 0;
+
+  onlyRawPatch_    = false;
+  closeGeomPading_ = false;
+  closeAttrPading_ = false;
+
+  attributeScaleConfig_ = {};
+  attributeOpaticyConfig_ = {};
+  attributeRotation0Config_ = {};
+  attributeRotation1Config_ = {};
+  attributeShDcConfig_      = {};
+  attributeShAcConfig_      = {};
 }
 
 PCCEncoderParameters::~PCCEncoderParameters() = default;
@@ -290,12 +313,19 @@ void PCCEncoderParameters::completePath() {
     if ( !attributeConfig_.empty() ) { attributeConfig_ = configurationFolder_ + attributeConfig_; }
     if ( !attribute0Config_.empty() ) { attribute0Config_ = configurationFolder_ + attribute0Config_; }
     if ( !attribute1Config_.empty() ) { attribute1Config_ = configurationFolder_ + attribute1Config_; }
-    if ( !geometryAuxVideoConfig_.empty() ) {
-      geometryAuxVideoConfig_ = configurationFolder_ + geometryAuxVideoConfig_;
+
+    if ( !attributeScaleConfig_.empty() ) { attributeScaleConfig_ = configurationFolder_ + attributeScaleConfig_; }
+    if ( !attributeOpaticyConfig_.empty() ) {
+      attributeOpaticyConfig_ = configurationFolder_ + attributeOpaticyConfig_;
     }
-    if ( !attributeAuxVideoConfig_.empty() ) {
-      attributeAuxVideoConfig_ = configurationFolder_ + attributeAuxVideoConfig_;
+    if ( !attributeRotation0Config_.empty() ) {
+      attributeRotation0Config_ = configurationFolder_ + attributeRotation0Config_;
     }
+    if ( !attributeRotation1Config_.empty() ) {
+      attributeRotation1Config_ = configurationFolder_ + attributeRotation1Config_;
+    }
+    if ( !attributeShDcConfig_.empty() ) { attributeShDcConfig_ = configurationFolder_ + attributeShDcConfig_; }
+    if ( !attributeShAcConfig_.empty() ) { attributeShAcConfig_ = configurationFolder_ + attributeShAcConfig_; }
 
     if ( !inverseColorSpaceConversionConfig_.empty() ) {
       inverseColorSpaceConversionConfig_ = configurationFolder_ + inverseColorSpaceConversionConfig_;
@@ -310,6 +340,24 @@ void PCCEncoderParameters::completePath() {
       }
       if ( !attributeAuxVideoConfig_.empty() ) {
         attributeAuxVideoConfig_ = configurationFolder_ + attributeAuxVideoConfig_;
+      }
+      if ( !attributeScaleAuxVideoConfig_.empty() ) {
+        attributeScaleAuxVideoConfig_ = configurationFolder_ + attributeScaleAuxVideoConfig_;
+      }
+      if ( !attributeRotation0AuxVideoConfig_.empty() ) {
+        attributeRotation0AuxVideoConfig_ = configurationFolder_ + attributeRotation0AuxVideoConfig_;
+      }
+      if ( !attributeRotation1AuxVideoConfig_.empty() ) {
+        attributeRotation1AuxVideoConfig_ = configurationFolder_ + attributeRotation1AuxVideoConfig_;
+      }
+      if ( !attributeShDcAuxVideoConfig_.empty() ) {
+        attributeShDcAuxVideoConfig_ = configurationFolder_ + attributeShDcAuxVideoConfig_;
+      }
+      if ( !attributeShAcAuxVideoConfig_.empty() ) {
+        attributeShAcAuxVideoConfig_ = configurationFolder_ + attributeShAcAuxVideoConfig_;
+      }
+      if ( !attributeOpacityAuxVideoConfig_.empty() ) {
+        attributeOpacityAuxVideoConfig_ = configurationFolder_ + attributeOpacityAuxVideoConfig_;
       }
     }
   }
@@ -422,9 +470,22 @@ void PCCEncoderParameters::print() {
     if ( rawPointsPatch_ ) {
       std::cout << "\t   geometryAuxVideoConfig                       " << geometryAuxVideoConfig_ << std::endl;
       std::cout << "\t   attributeAuxVideoConfig                      " << attributeAuxVideoConfig_ << std::endl;
+      std::cout << "\t   attributeScaleAuxVideoConfig                 " << attributeScaleAuxVideoConfig_ << std::endl;
+      std::cout << "\t   attributeRotation0AuxVideoConfig              " << attributeRotation0AuxVideoConfig_
+                << std::endl;
+      std::cout << "\t   attributeRotation1AuxVideoConfig              " << attributeRotation1AuxVideoConfig_
+                << std::endl;
+      std::cout << "\t   attributeShDcAuxVideoConfig                    " << attributeShDcAuxVideoConfig_ << std::endl;
+      std::cout << "\t   attributeShAcAuxVideoConfig                    " << attributeShAcAuxVideoConfig_ << std::endl;
+      std::cout << "\t   attributeOpacityAuxVideoConfig               " << attributeOpacityAuxVideoConfig_ << std::endl;
     }
     std::cout << "\t   auxGeometryQP                                " << auxGeometryQP_ << std::endl;
     std::cout << "\t   auxAttributeQP                               " << auxAttributeQP_ << std::endl;
+    std::cout << "\t   auxAttributeScaleQP                          " << auxAttributeScaleQP_ << std::endl;
+    std::cout << "\t   auxAttributeRotationQP                       " << auxAttributeRotationQP_ << std::endl;
+    std::cout << "\t   auxAttributeSHQP                             " << auxAttributeShDcQP_ << std::endl;
+    std::cout << "\t   auxAttributeSHQP                             " << auxAttributeShAcQP_ << std::endl;
+    std::cout << "\t   auxAttributeOpacityQP                        " << auxAttributeOpacityQP_ << std::endl;
   }
   std::cout << "\t   colorSpaceConversionConfig               " << colorSpaceConversionConfig_ << std::endl;
   std::cout << "\t   inverseColorSpaceConversionConfig        " << inverseColorSpaceConversionConfig_ << std::endl;
@@ -1037,6 +1098,42 @@ bool PCCEncoderParameters::check() {
 
     } else
       std::cout << "attributeAuxConfig: " << attributeAuxVideoConfig_ << std::endl;
+
+    if ( attributeScaleAuxVideoConfig_.empty() || !exist( attributeScaleAuxVideoConfig_ ) ) {
+      ret = false;
+      std::cerr << "attributeScaleAuxVideoConfig_ are empty\n";
+    } else
+      std::cout << "attributeScaleAuxVideoConfig: " << attributeScaleAuxVideoConfig_ << std::endl;
+
+    if ( attributeRotation0AuxVideoConfig_.empty() || !exist( attributeRotation0AuxVideoConfig_ ) ) {
+      ret = false;
+      std::cerr << "attributeRotation0AuxVideoConfig_ are empty\n";
+    } else
+      std::cout << "attributeRotation0AuxVideoConfig: " << attributeRotation0AuxVideoConfig_ << std::endl;
+
+    if ( attributeRotation1AuxVideoConfig_.empty() || !exist( attributeRotation1AuxVideoConfig_ ) ) {
+      ret = false;
+      std::cerr << "attributeRotation1AuxVideoConfig_ are empty\n";
+    } else
+      std::cout << "attributeRotation1AuxVideoConfig: " << attributeRotation1AuxVideoConfig_ << std::endl;
+
+    if ( attributeOpacityAuxVideoConfig_.empty() || !exist( attributeOpacityAuxVideoConfig_ ) ) {
+      ret = false;
+      std::cerr << "attributeOpacityAuxVideoConfig_ are empty\n";
+    } else
+      std::cout << "attributeOpacityAuxVideoConfig: " << attributeOpacityAuxVideoConfig_ << std::endl;
+
+    if ( attributeShDcAuxVideoConfig_.empty() || !exist( attributeShDcAuxVideoConfig_ ) ) {
+      ret = false;
+      std::cerr << "attributeShDcAuxVideoConfig_ are empty\n";
+    } else
+      std::cout << "attributeShDcAuxVideoConfig: " << attributeShDcAuxVideoConfig_ << std::endl;
+
+    if ( attributeShAcAuxVideoConfig_.empty() || !exist( attributeShAcAuxVideoConfig_ ) ) {
+      ret = false;
+      std::cerr << "attributeShAcAuxVideoConfig_ are empty\n";
+    } else
+      std::cout << "attributeShAcAuxVideoConfig: " << attributeShAcAuxVideoConfig_ << std::endl;
   }
 
   if ( singleMapPixelInterleaving_ && pointLocalReconstruction_ ) {
@@ -1466,14 +1563,34 @@ void PCCEncoderParameters::initializeContext( PCCContext& context ) {
 
   // Attribute information
   auto& ai = vps.getAttributeInformation( atlasIndex );
-  ai.setAttributeCount( noAttributes_ ? 0 : 1 );
+  ai.setAttributeCount( noAttributes_ ? 0 : context.getAttributeCount() );
   if ( !noAttributes_ ) {
     ai.allocate();
-    if ( static_cast<int>( noAttributes_ ) == 0 ) {
-      ai.setAttributeDimensionMinus1( 0, noAttributes_ ? 0 : 2 );
-      ai.setAttribute2dBitdepthMinus1( 0, 7 );
-    }
+    auto attributeTypeIds = context.getAttributeTypeIds();
+    assert( attributeTypeIds.size() == ai.getAttributeCount() );
     for ( size_t i = 0; i < ai.getAttributeCount(); i++ ) {
+      ai.setAttributeTypeId( i, attributeTypeIds[i] );
+      if ( attributeTypeIds[i] == 0 ) {  // color
+        ai.setAttributeDimensionMinus1( i, 2 );
+      } else if ( attributeTypeIds[i] == 2 ) {  // opacity
+        ai.setAttributeDimensionMinus1( i, 0 );
+      } else if ( attributeTypeIds[i] == 5 ) {  // sphericalHarmonic
+        ai.setAttributeDimensionMinus1( i, 47 );
+        ai.setAttributeDimensionPartitionsMinus1( i, 15 );
+        for (int j=0; j < 16; j++) {
+            ai.setAttributePartitionChannelsMinus1( i, j, 2 );
+        }
+      } else if ( attributeTypeIds[i] == 6 ) {  // scale
+        ai.setAttributeDimensionMinus1( i, 2 );
+      } else if ( attributeTypeIds[i] == 7 ) {  // rotation
+        ai.setAttributeDimensionMinus1( i, 3 );
+        ai.setAttributeDimensionPartitionsMinus1( i, 1 );
+        ai.setAttributePartitionChannelsMinus1( i, 0, 2 );
+        ai.setAttributePartitionChannelsMinus1( i, 1, 0 );
+      }
+      
+      ai.setAttribute2dBitdepthMinus1( i, attributeBitDepth_ - 1 );
+
       if ( absoluteT1_ == absoluteD1_ ) {
         ai.setAttributeMapAbsoluteCodingPersistenceFlag( i, false );
       } else if ( absoluteT1_ && !absoluteD1_ ) {
@@ -1482,8 +1599,6 @@ void PCCEncoderParameters::initializeContext( PCCContext& context ) {
         std::cerr << "absoluteT1_ should be true when absoluteD1_ is true\n";
         exit( 0 );
       }
-    }
-    for ( uint32_t i = 0; i < ai.getAttributeCount(); i++ ) {
       ai.setAttributeCodecId( i, getCodecIdIndex( (PCCCodecId)videoEncoderAttributeCodecId_ ) );
       ai.setAuxiliaryAttributeCodecId( i, ai.getAttributeCodecId( i ) );
     }

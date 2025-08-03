@@ -197,11 +197,19 @@ class PCCEncoder : public PCCCodec {
                                PCCGroupOfFrames&           reconstruct,
                                PCCContext&                 context,
                                const PCCEncoderParameters& params );
+  void fixAttributes( const PCCGroupOfFrames& sources, PCCGroupOfFrames& reconstruct );
   void placeAuxiliaryPointsTiles( PCCContext& context );
   void generateRawPointsGeometryVideo( PCCContext& context );
   void generateRawPointsAttributeVideo( PCCContext& context );
+  void generateRawPointsAttributeVideo( PCCContext& context, int attrIndex, int attrPartitionIndex, int attrTypeId );
   void generateRawPointsGeometryImage( PCCContext& context, PCCFrameContext& tile, PCCImageGeometry& image );
   void generateRawPointsAttributeImage( PCCContext& context, PCCFrameContext& tile, PCCImageAttribute& image );
+  void generateRawPointsAttributeImage( PCCContext&        context,
+                                        PCCFrameContext&   tile,
+                                        PCCImageAttribute& image,
+                                        int                attrIndex,
+                                        int                attrPartitionIndex,
+                                        int                attrTypeId );
   void generateIntraImage( PCCAtlasFrameContext& frameContext, const size_t mapIndex, PCCImageGeometry& image );
   bool predictGeometryFrame( PCCFrameContext& titleFrame, const PCCImageGeometry& reference, PCCImageGeometry& image );
   static bool predictAttributeFrame( PCCFrameContext&         titleFrame,
@@ -219,7 +227,9 @@ class PCCEncoder : public PCCCodec {
                                       PCCVideoAttribute&  video,
                                       PCCVideoAttribute&  videoT1,
                                       const size_t        mapCount,
-                                      size_t              accTilePointCount );
+                                      size_t              accTilePointCount,
+                                      int                 attrIndex,
+                                      int                 attrPartitionIndex );
 
   void dilateGroupGeometryVideo( PCCContext& context, PCCFrameContext& titleFrame, size_t frameIdx );
 
@@ -290,6 +300,13 @@ class PCCEncoder : public PCCCodec {
   size_t packRawPointsPatchSimple( PCCFrameContext& tile, size_t patchStartOffsetX = 0, size_t patchStartOffsetY = 0 );
 
   size_t packRawPointsPatch( PCCFrameContext&   frame,
+                             std::vector<bool>& occupancyMap,
+                             size_t             width,
+                             size_t&            height,
+                             size_t             occupancySizeU,
+                             size_t             occupancySizeV,
+                             size_t             maxOccupancyRow );
+  size_t packRawPointsPatchAuxVideo( PCCFrameContext&   frame,
                              std::vector<bool>& occupancyMap,
                              size_t             width,
                              size_t&            height,

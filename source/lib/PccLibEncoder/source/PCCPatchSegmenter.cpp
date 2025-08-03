@@ -382,7 +382,7 @@ void PCCPatchSegmenter3::resampledPointcloud( std::vector<size_t>& pointCount,
     for ( size_t u = 0; u < patch.getSizeU(); ++u ) {
       const size_t p = v * patch.getSizeU() + u;
       if ( patch.getDepth( 0 )[p] < g_infiniteDepth ) {
-        int16_t depth0 = patch.getDepth( 0 )[p];
+        int32_t depth0 = patch.getDepth( 0 )[p];
         // add depth0
         const size_t u0 = u / patch.getOccupancyResolution();
         const size_t v0 = v / patch.getOccupancyResolution();
@@ -436,7 +436,7 @@ void PCCPatchSegmenter3::resampledPointcloud( std::vector<size_t>& pointCount,
 
         // add depth1
         if ( !( useEnhancedOccupancyMapCode && !multipleMaps ) ) {
-          int16_t depth1               = patch.getDepth( 1 )[p];
+          int32_t depth1               = patch.getDepth( 1 )[p];
           point[patch.getNormalAxis()] = double( depth1 );
           if ( patch.getDepth( 0 )[p] != patch.getDepth( 1 )[p] ) { d1CountPerPatch++; }
           if ( bIsAdditionalProjectionPlane ) {
@@ -455,10 +455,10 @@ void PCCPatchSegmenter3::resampledPointcloud( std::vector<size_t>& pointCount,
           assert( abs( patch.getDepth( 0 )[p] - patch.getDepth( 1 )[p] ) <= int( surfaceThickness ) );
         }
         // adjust depth(0), depth(1)
-        patch.setDepth( 0, p, projectionTypeIndication * ( patch.getDepth( 0 )[p] - int16_t( patch.getD1() ) ) );
+        patch.setDepth( 0, p, projectionTypeIndication * ( patch.getDepth( 0 )[p] - int32_t( patch.getD1() ) ) );
         patch.setSizeD( ( std::max )( patch.getSizeD(), static_cast<size_t>( patch.getDepth( 0 )[p] ) ) );
         if ( !( useEnhancedOccupancyMapCode && !multipleMaps ) ) {
-          patch.setDepth( 1, p, projectionTypeIndication * ( patch.getDepth( 1 )[p] - int16_t( patch.getD1() ) ) );
+          patch.setDepth( 1, p, projectionTypeIndication * ( patch.getDepth( 1 )[p] - int32_t( patch.getD1() ) ) );
           patch.setSizeD( ( std::max )( patch.getSizeD(), static_cast<size_t>( patch.getDepth( 1 )[p] ) ) );
         }
       }
@@ -693,7 +693,7 @@ void PCCPatchSegmenter3::segmentPatches( const PCCPointSet3&                 poi
         }
 
         std::vector<int> shift{roiBoundingBoxMinX[roiIndex], roiBoundingBoxMinY[roiIndex],
-                               roiBoundingBoxMinZ[roiIndex]};
+                                roiBoundingBoxMinZ[roiIndex]};
 
         for ( size_t axis = 0; axis < 3; ++axis ) {
           std::vector<Range> cutRanges;
@@ -1720,7 +1720,7 @@ void PCCPatchSegmenter3::generatePatchD0( const PCCPointSet3&  points,
     }
   }
 
-  const int16_t g_infiniteDepth = ( std::numeric_limits<int16_t>::max )();
+  const int32_t g_infiniteDepth = ( std::numeric_limits<int32_t>::max )();
 
   patch.setSizeU( 1 + size_t( round( boundingBox.max_[patch.getTangentAxis()] ) -
                               floor( boundingBox.min_[patch.getTangentAxis()] ) ) );
@@ -1737,7 +1737,7 @@ void PCCPatchSegmenter3::generatePatchD0( const PCCPointSet3&  points,
       convert( patch.getAxisOfAdditionalPlane(), geometryBitDepth3D, input, pointTmp );
     }
     const auto& point = pointTmp;
-    const auto  d     = int16_t( round( point[patch.getNormalAxis()] ) );
+    const auto  d     = int32_t( round( point[patch.getNormalAxis()] ) );
     const auto  u     = size_t( round( point[patch.getTangentAxis()] - patch.getU1() ) );
     const auto  v     = size_t( round( point[patch.getBitangentAxis()] - patch.getV1() ) );
     assert( u >= 0 && u < patch.getSizeU() );
@@ -1773,7 +1773,7 @@ void PCCPatchSegmenter3::calculateGradient( const PCCPointSet3&               po
   /* for the case that the xyz components of a normal are the same:
        sqrt( nx^2 + ny^2 + nz^2 ) = 1, where nx = ny = nz = 0.577 */
   const double        normalThreshold = 0.577;
-  const int16_t       g_infiniteDepth = ( std::numeric_limits<int16_t>::max )();
+  const int32_t       g_infiniteDepth = ( std::numeric_limits<int32_t>::max )();
   std::vector<double> Gmag;
   Gmag.resize( patch.getSizeU() * patch.getSizeV(), 0 );
   int patchWidth  = int( patch.getSizeU() );
@@ -1781,11 +1781,11 @@ void PCCPatchSegmenter3::calculateGradient( const PCCPointSet3&               po
   for ( int v = 0; v < patchHeight; ++v ) {
     for ( int u = 0; u < patchWidth; ++u ) {
       const size_t  p      = v * patchWidth + u;
-      const int16_t depth0 = patch.getDepth( 0 )[p];
+      const int32_t depth0 = patch.getDepth( 0 )[p];
       if ( depth0 < g_infiniteDepth ) {
-        int16_t Gx = 0;
-        int16_t Gy = 0;
-        int16_t depth[8];
+        int32_t Gx = 0;
+        int32_t Gy = 0;
+        int32_t depth[8];
         depth[0] = ( u != 0 && v != 0 && patch.getDepth( 0 )[( v - 1 ) * patchWidth + u - 1] < g_infiniteDepth )
                        ? patch.getDepth( 0 )[( v - 1 ) * patchWidth + u - 1]
                        : depth0;
@@ -1864,7 +1864,7 @@ void PCCPatchSegmenter3::calculateGradient( const PCCPointSet3&               po
       convert( patch.getAxisOfAdditionalPlane(), geometryBitDepth3D, input, pointTmp );
     }
     const auto&  point = pointTmp;
-    const auto   d     = int16_t( round( point[patch.getNormalAxis()] ) );
+    const auto   d     = int32_t( round( point[patch.getNormalAxis()] ) );
     const auto   u     = size_t( round( point[patch.getTangentAxis()] - patch.getU1() ) );
     const auto   v     = size_t( round( point[patch.getBitangentAxis()] - patch.getV1() ) );
     const size_t p     = v * patch.getSizeU() + u;

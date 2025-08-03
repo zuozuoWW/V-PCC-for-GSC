@@ -137,6 +137,35 @@ These examples can be start based on your system with the following scripts:
 
 The V3C common test condition (CTC) command lines could be found in ./test/ctc_command_line.sh. 
 
+## Gaussian Splatting Sequence Support
+
+The software has been modified to support encoding and decoding of Gaussian Splatting sequences. Below are example command lines for the encoder and decoder when working with such sequences:
+
+### PccAppEncoder (Gaussian Splatting)
+
+```
+./bin/PccAppEncoder 
+	--configurationFolder=cfg/  \
+	--config=cfg/common/gs-ctc-common.cfg \
+	--config=cfg/condition/gs-ctc-all-intra.cfg \
+	--config=cfg/sequence/m71763_bartender_track_g18a10.cfg \
+	--config=cfg/rate/gs-ctc-r1.cfg \
+	--uncompressedDataPath=~/m71763_bartender_track_g18a10/%04d.ply \
+	--compressedStreamPath=m71763_bartender_track_g18a10_r1.bin  \
+	--computeMetrics=0 \
+	--computeChecksum=0
+```
+
+### PccAppDecoder (Gaussian Splatting)
+
+```
+./bin/PccAppDecoder 
+	--compressedStreamPath=m71763_bartender_track_g18a10_r1.bin \
+	--reconstructedDataPath=m71763_bartender_track_g18a10_r1_dec_%04d.ply \
+	--computeMetrics=0 \
+	--computeChecksum=0 
+```
+
 ## SHVC Information
 
 The SHVC software used in the program can be obtained from the link below.

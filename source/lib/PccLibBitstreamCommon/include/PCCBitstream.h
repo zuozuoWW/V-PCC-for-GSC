@@ -77,7 +77,7 @@ class PCCBitstreamGofStat {
   }
   size_t getTotalAttribute() {
     size_t retVal = 0;
-    for ( int i = VIDEO_ATTRIBUTE; i < VIDEO_ATTRIBUTE_RAW + MAX_NUM_ATTR_PARTITIONS; i++ ) retVal += videoBinSize_[i];
+    for ( int i = VIDEO_ATTRIBUTE; i < VIDEO_OPACITY_RAW + MAX_NUM_ATTR_PARTITIONS; i++ ) retVal += videoBinSize_[i];
     return retVal;
   }
   size_t getTotalMetadata() { return getTotal() - getTotalGeometry() - getTotalAttribute(); }

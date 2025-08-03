@@ -389,7 +389,7 @@ class PCCHighLevelSyntax {
  private:
   V3CParameterSet&                     getActiveVpccParameterSets();
   std::vector<PCCVideoBitstream>       videoBitstream_;
-  V3CUnitHeader                        v3cUnitHeader_[5];
+  V3CUnitHeader                        v3cUnitHeader_[32];
   std::vector<V3CParameterSet>         vpccParameterSets_;
   uint8_t                              activeVPS_;
   uint8_t                              occupancyPrecision_;

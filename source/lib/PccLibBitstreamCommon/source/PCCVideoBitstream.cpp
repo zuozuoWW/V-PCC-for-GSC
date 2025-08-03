@@ -52,6 +52,33 @@ std::string PCCVideoBitstream::getExtension() {
     return std::string( "attributeT" ) + std::to_string( typeIndex - ( size_t )( VIDEO_ATTRIBUTE_T0 ) );
   } else if ( typeIndex == (size_t)VIDEO_ATTRIBUTE_RAW ) {
     return std::string( "attributeRaw" );
+  } else if ( typeIndex == (size_t)VIDEO_SPHERICAL_HARMONIC ) {
+    return std::string( "sphericalHarmonic" );
+  } else if ( typeIndex >= (size_t)VIDEO_SPHERICAL_HARMONIC_T0 && typeIndex <= (size_t)VIDEO_SPHERICAL_HARMONIC_T15 ) {
+    return std::string( "sphericalHarmonicT" ) + std::to_string( typeIndex - (size_t)( VIDEO_SPHERICAL_HARMONIC_T0 ) );
+  } else if ( typeIndex >= (size_t)VIDEO_SPHERICAL_HARMONIC_RAW &&
+              typeIndex <= (size_t)( VIDEO_SPHERICAL_HARMONIC_RAW + MAX_NUM_ATTR_PARTITIONS - 1 ) ) {
+    return std::string( "sphericalHarmonicRawT" ) +
+           std::to_string( typeIndex - (size_t)( VIDEO_SPHERICAL_HARMONIC_RAW ) );
+  } else if ( typeIndex == (size_t)VIDEO_ROTATION ) {
+    return std::string( "rotation" );
+  } else if ( typeIndex >= (size_t)VIDEO_ROTATION_T0 && typeIndex <= (size_t)VIDEO_ROTATION_T15 ) {
+    return std::string( "rotationT" ) + std::to_string( typeIndex - (size_t)( VIDEO_ROTATION_T0 ) );
+  } else if ( typeIndex >= (size_t)VIDEO_ROTATION_RAW &&
+              typeIndex <= (size_t)( VIDEO_ROTATION_RAW + MAX_NUM_ATTR_PARTITIONS - 1 ) ) {
+    return std::string( "rotationRawT" ) + std::to_string( typeIndex - (size_t)( VIDEO_ROTATION_RAW ) );
+  } else if ( typeIndex == (size_t)VIDEO_SCALE ) {
+    return std::string( "scale" );
+  } else if ( typeIndex >= (size_t)VIDEO_SCALE_T0 && typeIndex <= (size_t)VIDEO_SCALE_T15 ) {
+    return std::string( "scaleT" ) + std::to_string( typeIndex - (size_t)( VIDEO_SCALE_T0 ) );
+  } else if ( typeIndex == (size_t)VIDEO_SCALE_RAW ) {
+    return std::string( "scaleRaw" );
+  } else if ( typeIndex == (size_t)VIDEO_OPACITY ) {
+    return std::string( "opacity" );
+  } else if ( typeIndex >= (size_t)VIDEO_OPACITY_T0 && typeIndex <= (size_t)VIDEO_OPACITY_T15 ) {
+    return std::string( "opacityT" ) + std::to_string( typeIndex - (size_t)( VIDEO_OPACITY_T0 ) );
+  } else if ( typeIndex == (size_t)VIDEO_OPACITY_RAW ) {
+    return std::string( "opacityRaw" );
   } else {
     return std::string( "unknown" );
   }

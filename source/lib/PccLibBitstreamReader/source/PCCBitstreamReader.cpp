@@ -132,11 +132,15 @@ void PCCBitstreamReader::videoSubStream( PCCHighLevelSyntax& syntax,
     auto& vuh = syntax.getV3CUnitHeader( static_cast<size_t>( V3C_AVD ) - 1 );
     auto& vps = syntax.getVps();
     if ( vps.getAttributeInformation( atlasIndex ).getAttributeCount() > 0 ) {
+      int attributeIndex     = vuh.getAttributeIndex();
+      int attrPartitionIndex = vuh.getAttributeDimensionIndex();
+      int attrTypeId         = vps.getAttributeInformation( atlasIndex ).getAttributeTypeId( attributeIndex );
       if ( vuh.getAuxiliaryVideoFlag() ) {
-        auto attributeIndex = static_cast<PCCVideoType>( VIDEO_ATTRIBUTE_RAW + vuh.getAttributeDimensionIndex() );
-        TRACE_BITSTREAM( "Attribute RAW, PARTITION: %d\n", vuh.getAttributeDimensionIndex() );
-        bitstream.readVideoStream( syntax.createVideoBitstream( attributeIndex ), V3CPayloadSize );
-        bistreamStat.setVideoBinSize( attributeIndex, syntax.getVideoBitstream( attributeIndex ).size() );
+        auto videoType      = getAttributeTypeRaw( attrTypeId, attrPartitionIndex );
+        std::string attributeName = getAttributeName( attrTypeId );
+        TRACE_BITSTREAM( "Attribute %s RAW, PARTITION: %d\n", attributeName, vuh.getAttributeDimensionIndex() );
+        bitstream.readVideoStream( syntax.createVideoBitstream( videoType ), V3CPayloadSize );
+        bistreamStat.setVideoBinSize( videoType, syntax.getVideoBitstream( attributeIndex ).size() );
       } else {
         if ( vps.getMapCountMinus1( atlasIndex ) > 0 && vps.getMultipleMapStreamsPresentFlag( atlasIndex ) ) {
           auto attributeIndex = static_cast<PCCVideoType>(
@@ -145,10 +149,11 @@ void PCCBitstreamReader::videoSubStream( PCCHighLevelSyntax& syntax,
           bitstream.readVideoStream( syntax.createVideoBitstream( attributeIndex ), V3CPayloadSize );
           bistreamStat.setVideoBinSize( attributeIndex, syntax.getVideoBitstream( attributeIndex ).size() );
         } else {
-          auto attributeIndex = static_cast<PCCVideoType>( VIDEO_ATTRIBUTE + vuh.getAttributeDimensionIndex() );
-          TRACE_BITSTREAM( "Attribute PARTITION: %d\n", vuh.getAttributeDimensionIndex() );
-          bitstream.readVideoStream( syntax.createVideoBitstream( attributeIndex ), V3CPayloadSize );
-          bistreamStat.setVideoBinSize( attributeIndex, syntax.getVideoBitstream( attributeIndex ).size() );
+          PCCVideoType videoType = getAttributeType( attrTypeId, attrPartitionIndex );
+          std::string  attributeName = getAttributeName( attrTypeId );
+          TRACE_BITSTREAM( "Attribute %s PARTITION: %d\n", attributeName, vuh.getAttributeDimensionIndex() );
+          bitstream.readVideoStream( syntax.createVideoBitstream( videoType ), V3CPayloadSize );
+          bistreamStat.setVideoBinSize( videoType, syntax.getVideoBitstream( videoType ).size() );
         }
       }
     }  // if(!noAttribute)

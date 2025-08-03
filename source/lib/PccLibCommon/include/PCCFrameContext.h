@@ -68,10 +68,17 @@ class PCCFrameContext {
   PCCPatch&                       getPatch( size_t index ) { return patches_[index]; }
   const PCCPatch&                 getPatch( size_t index ) const { return patches_[index]; }
   std::vector<PCCRawPointsPatch>& getRawPointsPatches() { return rawPointsPatches_; }
+  std::vector<std::vector<uint32_t>>&          getRawPointsSrcIdxInPatches() { return rawPointsSrcIdxInPatches_; }
   PCCRawPointsPatch&              getRawPointsPatch( size_t index ) { return rawPointsPatches_[index]; }
+  std::vector<uint32_t>&          getRawPointsSrcIdxInPatch( size_t index ) { return rawPointsSrcIdxInPatches_[index]; }
+  std::map<std::pair<uint32_t, uint32_t>, uint32_t>& getPixel2SrcIdx() { return pixel2SrcIdx_; }
   std::vector<size_t>&            getNumberOfRawPoints() { return numberOfRawPoints_; };
   std::vector<PCCColor3B>&        getRawPointsAttribute() { return rawAttributes_; };
   std::vector<PCCColor3B>&        getEOMAttribute() { return eomAttributes_; };
+  std::vector<std::vector<PCCAttribute16bit>>& getRawPointsRotations() { return rawRotations_; };
+  std::vector<PCCAttribute16bit>&              getRawPointsScales() { return rawScales_; };
+  std::vector<std::vector<PCCAttribute16bit>>& getRawPointsSphericalHarmonics() { return rawSphericalHarmonics_; };
+  std::vector<PCCAttribute16bit>&              getRawPointsOpacities() { return rawOpacities_; };
   size_t&                         getWidth() { return width_; }
   size_t&                         getHeight() { return height_; }
   const size_t                    getFrameIndex() { return frameIndex_; }
@@ -192,9 +199,16 @@ class PCCFrameContext {
   std::vector<uint32_t>                        fullOccupancyMap_;
   std::vector<PCCPatch>                        patches_;
   std::vector<PCCRawPointsPatch>               rawPointsPatches_;
+  std::vector<std::vector<uint32_t>>           rawPointsSrcIdxInPatches_;
+  std::map<std::pair<uint32_t, uint32_t>, uint32_t> pixel2SrcIdx_;
   std::vector<size_t>                          numberOfRawPoints_;
   std::vector<PCCColor3B>                      rawAttributes_;
   std::vector<PCCColor3B>                      eomAttributes_;
+  std::vector<std::vector<PCCAttribute16bit>>  rawRotations_;
+  std::vector<PCCAttribute16bit>               rawScales_;
+  std::vector<std::vector<PCCAttribute16bit>>  rawSphericalHarmonics_;
+  std::vector<PCCAttribute16bit>               rawOpacities_;
+
   std::vector<PCCPointSet3>                    srcPointCloudByPatch_;
   std::vector<PCCPointSet3>                    srcPointCloudByBlock_;
   std::vector<PCCPointSet3>                    recPointCloudByBlock_;

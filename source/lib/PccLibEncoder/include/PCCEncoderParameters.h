@@ -76,6 +76,7 @@ class PCCEncoderParameters {
   size_t            groupOfFramesSize_;
   std::string       uncompressedDataPath_;
   uint32_t          forcedSsvhUnitSizePrecisionBytes_;
+  uint8_t           attributeBitDepth_;
 
   // packing
   size_t minimumImageWidth_;
@@ -90,6 +91,11 @@ class PCCEncoderParameters {
   int         deltaQPT1_;
   int         auxGeometryQP_;
   int         auxAttributeQP_;
+  int         auxAttributeScaleQP_;
+  int         auxAttributeRotationQP_;
+  int         auxAttributeShDcQP_;
+  int         auxAttributeShAcQP_;
+  int         auxAttributeOpacityQP_;
   std::string geometryConfig_;
   std::string geometry0Config_;
   std::string geometry1Config_;
@@ -187,6 +193,12 @@ class PCCEncoderParameters {
   bool        useRawPointsSeparateVideo_;
   std::string geometryAuxVideoConfig_;
   std::string attributeAuxVideoConfig_;
+  std::string attributeScaleAuxVideoConfig_;
+  std::string attributeRotation0AuxVideoConfig_;
+  std::string attributeRotation1AuxVideoConfig_;
+  std::string attributeShDcAuxVideoConfig_;
+  std::string attributeShAcAuxVideoConfig_;
+  std::string attributeOpacityAuxVideoConfig_;
 
   // scale and bias
   float             modelScale_;
@@ -335,6 +347,17 @@ class PCCEncoderParameters {
   size_t shvcLayerIndex_;
   size_t shvcRateX_;
   size_t shvcRateY_;
+
+  bool onlyRawPatch_;
+  bool closeGeomPading_;
+  bool closeAttrPading_;
+
+  std::string attributeScaleConfig_;
+  std::string attributeOpaticyConfig_;
+  std::string attributeRotation0Config_;
+  std::string attributeRotation1Config_;
+  std::string attributeShDcConfig_;
+  std::string attributeShAcConfig_;
 };
 
 };  // namespace pcc

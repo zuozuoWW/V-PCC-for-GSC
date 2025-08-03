@@ -38,7 +38,7 @@
 
 namespace pcc {
 
-typedef int16_t PCCType;
+typedef int32_t PCCType;
 
 /// Vector dim 3
 template <typename T>
@@ -236,10 +236,10 @@ struct PCCBox3 {
     max_.y() = ( std::numeric_limits<T>::min )();
     max_.z() = ( std::numeric_limits<T>::min )();
   }
-  inline uint16_t size( uint8_t index ) const { return max_[index] - min_[index]; }
-  inline uint16_t sizeX() const { return max_.x() - min_.x(); }
-  inline uint16_t sizeY() const { return max_.y() - min_.y(); }
-  inline uint16_t sizeZ() const { return max_.z() - min_.z(); }
+  inline uint32_t size( uint8_t index ) const { return max_[index] - min_[index]; }
+  inline uint32_t sizeX() const { return max_.x() - min_.x(); }
+  inline uint32_t sizeY() const { return max_.y() - min_.y(); }
+  inline uint32_t sizeZ() const { return max_.z() - min_.z(); }
 
   bool contains( const PCCVector3<T> point ) const {
     return !( point.x() < min_.x() || point.x() > max_.x() || point.y() < min_.y() || point.y() > max_.y() ||
@@ -273,7 +273,7 @@ struct PCCBox3 {
            min_.y() <= box.min_.y() && max_.z() >= box.max_.z() && min_.z() <= box.min_.z();
   }
 
-  bool fullyContains( const PCCVector3<int16_t> point ) const {
+  bool fullyContains( const PCCVector3<int32_t> point ) const {
     return max_.x() >= point.x() && min_.x() <= point.x() && max_.y() >= point.y() && min_.y() <= point.y() &&
            max_.z() >= point.z() && min_.z() <= point.z();
   }
@@ -286,6 +286,10 @@ struct PCCBox3 {
   friend std::istream& operator>>( std::istream& is, PCCBox3& box ) {
     is >> box.min_[0] >> box.min_[1] >> box.min_[2] >> box.max_[0] >> box.max_[1] >> box.max_[2];
     return is;
+  }
+  bool operator<( const PCCBox3& other ) const {
+    if ( min_ == other.min_ ) { return max_ < other.max_; }
+    return min_ < other.min_;
   }
 };
 
@@ -447,13 +451,15 @@ class PCCMatrix3 {
 };
 
 typedef PCCVector3<double>   PCCVector3D;
-typedef PCCVector3<int16_t>  PCCPoint3D;
+typedef PCCVector3<int32_t>  PCCPoint3D;
 typedef PCCBox3<double>      PCCBox3D;
-typedef PCCBox3<int16_t>     PCCInt16Box3D;
+typedef PCCBox3<int32_t>     PCCInt32Box3D;
 typedef PCCVector3<uint8_t>  PCCColor3B;
 typedef PCCVector3<uint16_t> PCCColor16bit;
 typedef PCCVector3<double>   PCCNormal3D;
 typedef PCCMatrix3<double>   PCCMatrix3D;
+typedef PCCVector3<uint8_t>  PCCAttribute3B;
+typedef PCCVector3<uint16_t> PCCAttribute16bit;
 
 static inline PCCVector3D operator+( const PCCVector3D& a, const PCCPoint3D& b ) {
   return PCCVector3D( a[0] + b[0], a[1] + b[1], a[2] + b[2] );

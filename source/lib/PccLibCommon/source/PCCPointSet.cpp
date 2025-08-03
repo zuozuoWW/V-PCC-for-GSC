@@ -44,6 +44,11 @@ void PCCPointSet3::removeDuplicate() {
   PCCPointSet3 newPointcloud;
   if ( withColors_ ) { newPointcloud.hasColors(); }
   if ( withReflectances_ ) { newPointcloud.addReflectances(); }
+  if ( withSphericalHarmonics_ ) { newPointcloud.addSphericalHarmonics(); }
+  if ( withRotations_ ) { newPointcloud.addRotations(); }
+  if ( withScales_ ) { newPointcloud.addScales(); }
+  if ( withOpacities_ ) { newPointcloud.addOpacities(); }
+
   std::map<float, std::map<float, std::map<float, size_t>>> eMapA;
   if ( withColors_ ) {
     for ( size_t i = 0; i < positions_.size(); ++i ) {
@@ -54,7 +59,13 @@ void PCCPointSet3::removeDuplicate() {
            eMapA[x][y].find( z ) != eMapA[x][y].end() ) {
       } else {
         eMapA[x][y][z] = i;
+        const size_t index = newPointcloud.getPointCount();
         newPointcloud.addPoint( positions_[i], colors_[i] );
+    
+        if ( withSphericalHarmonics_ ) { newPointcloud.setSphericalHarmonic( index, getSphericalHarmonic( i ) ); }
+        if ( withRotations_ ) { newPointcloud.setRotation( index, getRotation( i ) ); }
+        if ( withScales_ ) { newPointcloud.setScale( index, getScale( i ) ); }
+        if ( withOpacities_ ) { newPointcloud.setOpacity( index, opacities_[i] ); }
       }
     }
   } else {
@@ -66,7 +77,13 @@ void PCCPointSet3::removeDuplicate() {
            eMapA[x][y].find( z ) != eMapA[x][y].end() ) {
       } else {
         eMapA[x][y][z] = i;
+        const size_t index = newPointcloud.getPointCount();
         newPointcloud.addPoint( positions_[i] );
+
+        if ( withSphericalHarmonics_ ) { newPointcloud.setSphericalHarmonic( index, getSphericalHarmonic( i ) ); }
+        if ( withRotations_ ) { newPointcloud.setRotation( index, getRotation( i ) ); }
+        if ( withScales_ ) { newPointcloud.setScale( index, getScale( i ) ); }
+        if ( withOpacities_ ) { newPointcloud.setOpacity( index, opacities_[i] ); }
       }
     }
   }
@@ -74,6 +91,10 @@ void PCCPointSet3::removeDuplicate() {
   colors_.swap( newPointcloud.colors_ );
   reflectances_.swap( newPointcloud.reflectances_ );
   types_.swap( newPointcloud.types_ );
+  rotations_.swap( newPointcloud.rotations_ );
+  scales_.swap( newPointcloud.scales_ );
+  sphericalHarmonics_.swap( newPointcloud.sphericalHarmonics_ );
+  opacities_.swap( newPointcloud.opacities_ );
 }
 
 void PCCPointSet3::distanceGeo( const PCCPointSet3& pointcloud, float& distPAB, float& distPBA ) const {
@@ -173,6 +194,11 @@ void PCCPointSet3::removeDuplicate( PCCPointSet3& newPointcloud, size_t dropDupl
     std::cerr << "Normaled objects can't be modified or reordered \n" << std::endl;
     exit( -1 );
   }
+  if ( withSphericalHarmonics_ ) { newPointcloud.addSphericalHarmonics(); }
+  if ( withRotations_ ) { newPointcloud.addRotations(); }
+  if ( withScales_ ) { newPointcloud.addScales(); }
+  if ( withOpacities_ ) { newPointcloud.addOpacities(); }
+
   std::map<float, std::map<float, std::map<float, std::vector<size_t>>>> map;
   for ( size_t i = 0; i < positions_.size(); ++i ) {
     float x = positions_[i][0];
@@ -186,7 +212,14 @@ void PCCPointSet3::removeDuplicate( PCCPointSet3& newPointcloud, size_t dropDupl
         for ( auto& itZ : itY.second ) {
           auto& listIndex = itZ.second;
           if ( listIndex.size() == 1 || dropDuplicates == 1 ) {
+            const size_t index = newPointcloud.getPointCount();
             newPointcloud.addPoint( positions_[listIndex[0]], colors_[listIndex[0]] );
+            if ( withSphericalHarmonics_ ) {
+              newPointcloud.setSphericalHarmonic( index, getSphericalHarmonic( listIndex[0] ) );
+            }
+            if ( withRotations_ ) { newPointcloud.setRotation( index, getRotation( listIndex[0] ) ); }
+            if ( withScales_ ) { newPointcloud.setScale( index, getScale( listIndex[0] ) ); }
+            if ( withOpacities_ ) { newPointcloud.setOpacity( index, opacities_[listIndex[0]] ); }
           } else {
             PCCColor3B average;
             size_t     r = 0;
@@ -210,7 +243,16 @@ void PCCPointSet3::removeDuplicate( PCCPointSet3& newPointcloud, size_t dropDupl
       for ( auto& itY : itX.second ) {
         for ( auto& itZ : itY.second ) {
           auto& listIndex = itZ.second;
+          const size_t index     = newPointcloud.getPointCount();
           newPointcloud.addPoint( positions_[listIndex[0]] );
+
+          if ( withSphericalHarmonics_ ) {
+            newPointcloud.setSphericalHarmonic( index, getSphericalHarmonic( listIndex[0] ) );
+          }
+          if ( withRotations_ ) { newPointcloud.setRotation( index, getRotation( listIndex[0] ) ); }
+          if ( withScales_ ) { newPointcloud.setScale( index, getScale( listIndex[0] ) ); }
+          if ( withOpacities_ ) { newPointcloud.setOpacity( index, opacities_[listIndex[0]] ); }
+
         }
       }
     }
@@ -222,8 +264,12 @@ using UInt = unsigned int;
 std::vector<uint8_t> PCCPointSet3::computeChecksum( bool reorderPoints ) {
   if ( reorderPoints ) {
     PCCPointSet3 reorderPointCloud;
-    if ( withColors_ ) { reorderPointCloud.hasColors(); }
+    if ( withColors_ ) { reorderPointCloud.addColors(); }
     if ( withReflectances_ ) { reorderPointCloud.addReflectances(); }
+    if ( withSphericalHarmonics_ ) { reorderPointCloud.addSphericalHarmonics(); }
+    if ( withRotations_ ) { reorderPointCloud.addRotations(); }
+    if ( withScales_ ) { reorderPointCloud.addScales(); }
+    if ( withOpacities_ ) { reorderPointCloud.addOpacities(); }
     reorder( reorderPointCloud, true );
     return reorderPointCloud.computeMd5();
   }
@@ -317,6 +363,11 @@ void PCCPointSet3::swap( PCCPointSet3& newPointcloud ) {
   reflectances_.swap( newPointcloud.reflectances_ );
   types_.swap( newPointcloud.types_ );
   normals_.swap( newPointcloud.normals_ );
+  rotations_.swap( newPointcloud.rotations_ );
+  scales_.swap( newPointcloud.scales_ );
+  sphericalHarmonics_.swap( newPointcloud.sphericalHarmonics_ );
+  opacities_.swap( newPointcloud.opacities_ );
+
 }
 bool PCCPointSet3::isBboxEmpty( PCCBox3D bbox ) const {
   const size_t pointCount = getPointCount();
@@ -404,6 +455,25 @@ bool PCCPointSet3::write( const std::string& fileName, const bool asAscii ) {
       default: break;
     }
   }
+
+  if ( hasSphericalHarmonics() ) {
+    fout << "property uint16 f_dc_0" << std::endl;
+    fout << "property uint16 f_dc_1" << std::endl;
+    fout << "property uint16 f_dc_2" << std::endl;
+    for ( int i = 3; i < 48; i++ ) { fout << "property uint16 f_rest_" << i - 3 << std::endl; }
+  }
+  if ( hasOpacities() ) { fout << "property uint16 opacity" << std::endl; }
+  if ( hasScales() ) {
+    fout << "property uint16 scale_0" << std::endl;
+    fout << "property uint16 scale_1" << std::endl;
+    fout << "property uint16 scale_2" << std::endl;
+  }
+  if ( hasRotations() ) {
+    fout << "property uint16 rot_0" << std::endl;
+    fout << "property uint16 rot_1" << std::endl;
+    fout << "property uint16 rot_2" << std::endl;
+    fout << "property uint16 rot_3" << std::endl;
+  }
   fout << "element face 0" << std::endl;
   fout << "property list uint8 int32 vertex_index" << std::endl;
   fout << "end_header" << std::endl;
@@ -424,6 +494,22 @@ bool PCCPointSet3::write( const std::string& fileName, const bool asAscii ) {
       }
       if ( hasReflectances() ) { fout << " " << static_cast<int>( getReflectance( i ) ); }
       if ( PCC_SAVE_POINT_TYPE != 0u ) { fout << " " << static_cast<int>( types_[i] ); }
+
+      if ( hasSphericalHarmonics() ) {
+        auto sh = getSphericalHarmonic( i );
+        for ( int j = 0; j < 16; j++ ) { fout << " " << static_cast<int>(sh[j][0]) << " " << static_cast<int>(sh[j][1]) << " " << static_cast<int>(sh[j][2]);
+        }
+      }
+      if ( hasOpacities() ) { fout << " " << static_cast<int>(getOpacity( i )[0]);
+      }
+      if ( hasScales() ) {
+        auto scale = getScale( i );
+        fout << " " << static_cast<int>(scale[0]) << " " << static_cast<int>(scale[1]) << " " << static_cast<int>(scale[2]);
+      }
+      if ( hasRotations() ) {
+        auto rot = getRotation( i );
+        fout << " " << static_cast<int>(rot[0][0]) << " " << static_cast<int>(rot[0][1]) << " " << static_cast<int>(rot[0][2]) << " " << static_cast<int>(rot[1][0]);
+      }
       fout << std::endl;
     }
   } else {
@@ -456,11 +542,55 @@ bool PCCPointSet3::write( const std::string& fileName, const bool asAscii ) {
       if ( PCC_SAVE_POINT_TYPE != 0u ) {
         fout.write( reinterpret_cast<const char* const>( &types_[i] ), sizeof( uint8_t ) );
       }
+
+      uint16_t value1;
+      if ( hasSphericalHarmonics() ) {
+        auto sh = getSphericalHarmonic( i );
+        for ( int j = 0; j < 16; j++ ) {
+
+          value1 = sh[j][0];
+          fout.write( reinterpret_cast<const char*>( &value1 ), sizeof( uint16_t ) );
+          value1 = sh[j][1];
+          fout.write( reinterpret_cast<const char*>( &value1 ), sizeof( uint16_t ) );
+          value1 = sh[j][2];
+          fout.write( reinterpret_cast<const char*>( &value1 ), sizeof( uint16_t ) );
+        }
+      }
+      if ( hasOpacities() ) {
+        value1 = getOpacity( i )[0];
+        fout.write( reinterpret_cast<const char*>( &value1 ), sizeof( uint16_t ) );
+      }
+      if ( hasScales() ) {
+        auto scale = getScale( i );
+        for ( int j = 0; j < 3; j++ ) {
+          value1 = scale[j];
+          fout.write( reinterpret_cast<const char*>( &value1 ), sizeof( uint16_t ) );
+        }
+      }
+      if ( hasRotations() ) {
+        auto rot = getRotation( i );
+          value1 = rot[0][0];
+          fout.write( reinterpret_cast<const char*>( &value1 ), sizeof( uint16_t ) );
+          value1 = rot[0][1];
+          fout.write( reinterpret_cast<const char*>( &value1 ), sizeof( uint16_t ) );
+          value1 = rot[0][2];
+          fout.write( reinterpret_cast<const char*>( &value1 ), sizeof( uint16_t ) );
+          value1 = rot[1][0];
+          fout.write( reinterpret_cast<const char*>( &value1 ), sizeof( uint16_t ) );
+      }
     }
   }
   fout.close();
   return true;
 }
+
+template <class T>
+inline T _readValue( std::ifstream& ifs ) {
+  T value;
+  ifs.read( reinterpret_cast<char*>( &value ), sizeof( T ) );
+  return value;
+}
+
 bool PCCPointSet3::read( const std::string& fileName, const bool readNormals ) {
   std::ifstream ifs( fileName, std::ifstream::in );
   if ( !ifs.is_open() ) { return false; }
@@ -483,7 +613,7 @@ bool PCCPointSet3::read( const std::string& fileName, const bool readNormals ) {
   };
 
   std::vector<AttributeInfo> attributesInfo;
-  attributesInfo.reserve( 16 );
+  attributesInfo.reserve( 59 );
   const size_t             MAX_BUFFER_SIZE = 4096;
   char                     tmp[MAX_BUFFER_SIZE];
   const char*              sep = " \t\r";
@@ -575,6 +705,12 @@ bool PCCPointSet3::read( const std::string& fileName, const bool readNormals ) {
     return false;
   }
 
+  std::vector<size_t> indexSphericalHarmonics;
+  std::vector<size_t> indexRot( 4, g_undefined_index );
+  std::vector<size_t> indexScale( 3, g_undefined_index );
+  size_t              indexOpacity = g_undefined_index;
+  indexSphericalHarmonics.reserve( 48 );
+
   size_t       indexX           = g_undefined_index;
   size_t       indexY           = g_undefined_index;
   size_t       indexZ           = g_undefined_index;
@@ -612,6 +748,22 @@ bool PCCPointSet3::read( const std::string& fileName, const bool readNormals ) {
     } else if ( ( attributeInfo.name == "reflectance" || attributeInfo.name == "refc" ) &&
                 attributeInfo.byteCount <= 2 ) {
       indexReflectance = a;
+    } else if ( attributeInfo.name == "opacity" ) {
+      indexOpacity = a;
+    } else if ( attributeInfo.name.compare( 0, 5, "f_dc_" ) == 0 ) {
+      int i = std::stoi( attributeInfo.name.substr( 5 ) );
+      if ( indexSphericalHarmonics.size() <= i ) indexSphericalHarmonics.resize( i + 1, g_undefined_index );
+      indexSphericalHarmonics[i] = a;
+    } else if ( attributeInfo.name.compare( 0, 7, "f_rest_" ) == 0 ) {
+      int i = std::stoi( attributeInfo.name.substr( 7 ) ) + 3;
+      if ( indexSphericalHarmonics.size() <= i ) indexSphericalHarmonics.resize( i + 1, g_undefined_index );
+      indexSphericalHarmonics[i] = a;
+    } else if ( attributeInfo.name.compare( 0, 6, "scale_" ) == 0 ) {
+      int i = std::stoi( attributeInfo.name.substr( 6 ) );
+      if ( i >= 0 && i < 3 ) indexScale[i] = a;
+    } else if ( attributeInfo.name.compare( 0, 4, "rot_" ) == 0 ) {
+      int i = std::stoi( attributeInfo.name.substr( 4 ) );
+      if ( i >= 0 && i < 4 ) indexRot[i] = a;
     }
   }
   if ( indexX == g_undefined_index || indexY == g_undefined_index || indexZ == g_undefined_index ) {
@@ -621,6 +773,16 @@ bool PCCPointSet3::read( const std::string& fileName, const bool readNormals ) {
   withColors_       = indexR != g_undefined_index && indexG != g_undefined_index && indexB != g_undefined_index;
   withReflectances_ = indexReflectance != g_undefined_index;
   withNormals_      = indexNX != g_undefined_index && indexNY != g_undefined_index && indexNZ != g_undefined_index;
+
+  withSphericalHarmonics_ =
+      indexSphericalHarmonics.size() > 0 && std::all_of( indexSphericalHarmonics.begin(), indexSphericalHarmonics.end(),
+                                                        []( size_t i ) { return i != g_undefined_index; } );
+  withOpacities_ = indexOpacity != g_undefined_index;
+  withScales_ =
+      indexScale[0] != g_undefined_index && indexScale[1] != g_undefined_index && indexScale[2] != g_undefined_index;
+  withRotations_ = indexRot[0] != g_undefined_index && indexRot[1] != g_undefined_index &&
+                 indexRot[2] != g_undefined_index && indexRot[3] != g_undefined_index;
+
   resize( pointCount );
   if ( isAscii ) {
     size_t pointCounter = 0;
@@ -640,6 +802,32 @@ bool PCCPointSet3::read( const std::string& fileName, const bool readNormals ) {
         color[2]    = atoi( tokens[indexB].c_str() );
       }
       if ( hasReflectances() ) { reflectances_[pointCounter] = uint16_t( atoi( tokens[indexReflectance].c_str() ) ); }
+
+      if ( hasSphericalHarmonics() ) {
+        auto& sphericalHarmonic = sphericalHarmonics_[pointCounter];
+        for ( int i = 0; i < 48; i++ ) { 
+          auto index                        = indexSphericalHarmonics[i];
+          sphericalHarmonic[i / 3][i % 3]    = atoi( tokens[index].c_str() );
+        }
+      }
+      if ( hasOpacities() ) { 
+        auto& opacity = opacities_[pointCounter];
+        opacity[0]    = atoi( tokens[indexOpacity].c_str() );
+      }
+      if ( hasScales() ) {
+        auto& scale = scales_[pointCounter];
+        for ( int i = 0; i < 3; i++ ) {
+          auto index = indexScale[i];
+          scale[i]   = atoi( tokens[index].c_str() );
+        }
+      }
+      if ( hasRotations() ) {
+        auto& rotation = rotations_[pointCounter];
+        for ( int i = 0; i < 4; i++ ) {
+          auto index                      = indexRot[i];
+          rotation[i / 3][i % 3] = atoi( tokens[index].c_str() );
+        }
+      }
       ++pointCounter;
     }
   } else {
@@ -747,8 +935,56 @@ bool PCCPointSet3::read( const std::string& fileName, const bool readNormals ) {
             ifs.read( reinterpret_cast<char*>( reflectance ), sizeof( uint16_t ) );
           }
         } else {
-          char buffer[128];
-          ifs.read( buffer, attributeInfo.byteCount );
+          uint64_t value;
+          if ( attributeInfo.type == AttributeType::ATTRIBUTE_TYPE_FLOAT64 )
+            value = std::round( _readValue<double>( ifs ) );
+          else if ( attributeInfo.type == AttributeType::ATTRIBUTE_TYPE_FLOAT32 )
+            value = std::round( _readValue<float>( ifs ) );
+          else if ( attributeInfo.type == AttributeType::ATTRIBUTE_TYPE_UINT64 )
+            value = _readValue<uint64_t>( ifs );
+          else if ( attributeInfo.type == AttributeType::ATTRIBUTE_TYPE_INT64 )
+            value = _readValue<int64_t>( ifs );
+          else if ( attributeInfo.type == AttributeType::ATTRIBUTE_TYPE_UINT32 )
+            value = _readValue<uint32_t>( ifs );
+          else if ( attributeInfo.type == AttributeType::ATTRIBUTE_TYPE_INT32 )
+            value = _readValue<int32_t>( ifs );
+          else if ( attributeInfo.type == AttributeType::ATTRIBUTE_TYPE_UINT16 )
+            value = _readValue<uint16_t>( ifs );
+          else if ( attributeInfo.type == AttributeType::ATTRIBUTE_TYPE_INT16 )
+            value = _readValue<int16_t>( ifs );
+          else if ( attributeInfo.type == AttributeType::ATTRIBUTE_TYPE_UINT8 )
+            value = _readValue<uint8_t>( ifs );
+          else
+            value = _readValue<int8_t>( ifs );
+
+          std::vector<size_t>::iterator found;
+          found = std::find( indexSphericalHarmonics.begin(), indexSphericalHarmonics.end(), a );
+          if ( found != indexSphericalHarmonics.end() ) {
+            auto& sphericalHarmonic                                     = sphericalHarmonics_[pointCounter];
+            size_t i                 = std::distance( indexSphericalHarmonics.begin(), found );
+            sphericalHarmonic[i / 3][i % 3] = value;
+            continue;
+          }
+
+          found = std::find( indexScale.begin(), indexScale.end(), a );
+          if ( found != indexScale.end() ) {
+            auto& scale                                       = scales_[pointCounter];
+            scale[std::distance( indexScale.begin(), found )] = value;
+            continue;
+          }
+
+          found = std::find( indexRot.begin(), indexRot.end(), a );
+          if ( found != indexRot.end() ) {
+            auto& rotation                                = rotations_[pointCounter];
+            size_t i        = std::distance( indexRot.begin(), found );
+            rotation[i / 3][i % 3]                         = value;
+            continue;
+          }
+
+          if ( indexOpacity == a ) {
+            auto& opacity = opacities_[pointCounter];
+            opacity[0]    = value;
+          }
         }
       }
     }
@@ -2275,6 +2511,81 @@ bool PCCPointSet3::transferColorWeight( PCCPointSet3& target, const double bestC
       color16bit        = found;
     }
     target.getColor16bit( index ) = color16bit;
+  }
+  return true;
+}
+
+void PCCPointSet3::transferAttributes( PCCPointSet3& target,
+                                       const int32_t searchRange,
+                                       bool          onlyRawPatch_,
+                                       const bool    losslessAttribute,
+                                       const int     numNeighborsAttributeTransferFwd,
+                                       const int     numNeighborsAttributeTransferBwd,
+                                       const bool    useDistWeightedAverageFwd,
+                                       const bool    useDistWeightedAverageBwd,
+                                       const bool    skipAvgIfIdenticalSourcePointPresentFwd,
+                                       const bool    skipAvgIfIdenticalSourcePointPresentBwd,
+                                       const double  distOffsetFwd,
+                                       const double  distOffsetBwd,
+                                       double        maxGeometryDist2Fwd,
+                                       double        maxGeometryDist2Bwd,
+                                       double        maxAttributeDist2Fwd,
+                                       double        maxAttributeDist2Bwd,
+                                       const bool    excludeAttributeOutlier,
+                                       const double  thresholdAttributeOutlierDist ) const {
+  if ( onlyRawPatch_ ) {
+    auto& srcIdx = target.getToSrcIdx();
+    const size_t pointCountTarget = target.getPointCount();
+    for ( size_t index = 0; index < pointCountTarget; ++index ) {
+      if ( hasSphericalHarmonics() ) { target.setSphericalHarmonic( index, getSphericalHarmonic( srcIdx[index] ) ); }
+      if ( hasOpacities() ) { target.setOpacity( index, getOpacity( srcIdx[index] ) ); }
+      if ( hasScales() ) { target.setScale( index, getScale( srcIdx[index] ) ); }
+      if ( hasRotations() ) { target.setRotation( index, getRotation( srcIdx[index] ) ); }
+    }
+    return;
+  }
+
+  if ( hasColors() ) {
+    transferColors( target, searchRange, losslessAttribute, numNeighborsAttributeTransferFwd,
+                    numNeighborsAttributeTransferBwd, useDistWeightedAverageFwd, useDistWeightedAverageBwd,
+                    skipAvgIfIdenticalSourcePointPresentFwd, skipAvgIfIdenticalSourcePointPresentBwd, distOffsetFwd,
+                    distOffsetBwd, maxGeometryDist2Fwd, maxGeometryDist2Bwd, maxAttributeDist2Fwd, maxAttributeDist2Bwd,
+                    excludeAttributeOutlier, thresholdAttributeOutlierDist );
+  }
+}
+
+bool PCCPointSet3::transferAttributeWeight( PCCPointSet3&               target,
+                                            const TransferAttributeType attributeType,
+                                            const double                bestColorSearchStep ) {
+  const auto&  source           = *this;
+  const size_t pointCountSource = source.getPointCount();
+  const size_t pointCountTarget = target.getPointCount();
+  if ( ( pointCountSource == 0u ) || ( pointCountTarget == 0u ) || !source.hasAttributeGS( attributeType ) ) {
+    return false;
+  }
+  target.addAttribute16bitGS( attributeType );
+  PCCKdTree    kdtreeSource( source );
+  PCCNNResult  result;
+  const size_t num_results = 5;
+  for ( size_t index = 0; index < pointCountTarget; ++index ) {
+    kdtreeSource.search( target[index], num_results, result );
+    PCCVector3D attribute16bit( 0.0 );
+    if ( result.size() > 1 && result.dist( 0 ) > 0.0001 ) {
+      double sum = 0;
+      for ( size_t i = 0; i < result.size(); ++i ) {
+        const double w     = 1.0 / pow( result.dist( i ), 2.0 );
+        auto         found = source.getAttribute16bitGS( attributeType, result.indices( i ) );
+        PCCVector3D  scaled;
+        scaled = found;
+        attribute16bit += scaled * w;
+        sum += w;
+      }
+      attribute16bit /= sum;
+    } else {
+      const auto& found = source.getAttribute16bitGS( attributeType, result.indices( 0 ) );
+      attribute16bit        = found;
+    }
+    target.getAttribute16bitGS( attributeType, index ) = attribute16bit;
   }
   return true;
 }

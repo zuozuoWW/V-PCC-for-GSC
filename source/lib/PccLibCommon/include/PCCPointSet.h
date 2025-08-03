@@ -39,9 +39,40 @@
 
 namespace pcc {
 
+enum TransferAttributeType {
+  TRAN_COLOR,
+  TRAN_ROTATION0,
+  TRAN_ROTATION1,
+  TRAN_SCALE,
+  TRAN_OPACITY,
+  TRAN_SH0,
+  TRAN_SH1,
+  TRAN_SH2,
+  TRAN_SH3,
+  TRAN_SH4,
+  TRAN_SH5,
+  TRAN_SH6,
+  TRAN_SH7,
+  TRAN_SH8,
+  TRAN_SH9,
+  TRAN_SH10,
+  TRAN_SH11,
+  TRAN_SH12,
+  TRAN_SH13,
+  TRAN_SH14,
+  TRAN_SH15
+};
+
 class PCCPointSet3 {
  public:
-  PCCPointSet3() : withNormals_( false ), withColors_( false ), withReflectances_( false ) {}
+  PCCPointSet3() :
+      withNormals_( false ),
+      withColors_( false ),
+      withReflectances_( false ),
+      withSphericalHarmonics_( false ),
+      withRotations_( false ),
+      withScales_( false ),
+      withOpacities_( false ) {}
   PCCPointSet3( const PCCPointSet3& ) = default;
   PCCPointSet3& operator=( const PCCPointSet3& rhs ) = default;
   ~PCCPointSet3()                                    = default;
@@ -63,6 +94,11 @@ class PCCPointSet3 {
     std::vector<std::pair<size_t, size_t>>::iterator itPointPatchIndexes;
     std::vector<uint8_t>::iterator                   itTypes;
     std::vector<PCCNormal3D>::iterator               itNormals;
+    std::vector<std::vector<PCCAttribute16bit>>::iterator itRotations;
+    std::vector<PCCAttribute16bit>::iterator              itScales;
+    std::vector<std::vector<PCCAttribute16bit>>::iterator itSphericalHarmonics;
+    std::vector<PCCAttribute16bit>::iterator              itOpacities;
+    std::vector<uint32_t>::iterator                       itToSrcIdx;
 
     itPositions          = positions_.end();
     itColors             = colors_.end();
@@ -72,6 +108,11 @@ class PCCPointSet3 {
     itPointPatchIndexes  = pointPatchIndexes_.end();
     itTypes              = types_.end();
     itNormals            = normals_.end();
+    itRotations          = rotations_.end();
+    itScales             = scales_.end();
+    itSphericalHarmonics = sphericalHarmonics_.end();
+    itOpacities          = opacities_.end();
+    itToSrcIdx           = toSrcIdx_.end();
 
     positions_.insert( itPositions, pointSet.getPositions().begin(), pointSet.getPositions().end() );
     colors_.insert( itColors, pointSet.getColor().begin(), pointSet.getColor().end() );
@@ -83,6 +124,13 @@ class PCCPointSet3 {
                                pointSet.getPointPatchIndexes().end() );
     types_.insert( itTypes, pointSet.getTypes().begin(), pointSet.getTypes().end() );
     normals_.insert( itNormals, pointSet.getNormals().begin(), pointSet.getNormals().end() );
+    rotations_.insert( itRotations, pointSet.getRotations().begin(), pointSet.getRotations().end() );
+    scales_.insert( itScales, pointSet.getScales().begin(), pointSet.getScales().end() );
+    sphericalHarmonics_.insert( itSphericalHarmonics, pointSet.getSphericalHarmonics().begin(),
+                                pointSet.getSphericalHarmonics().end() );
+    opacities_.insert( itOpacities, pointSet.getOpacities().begin(), pointSet.getOpacities().end() );
+
+    toSrcIdx_.insert( itToSrcIdx, pointSet.getToSrcIdx().begin(), pointSet.getToSrcIdx().end() );
 
     resize( getPointCount() );
     return positions_.size();
@@ -123,6 +171,46 @@ class PCCPointSet3 {
       colors_[k][0] = uint8_t( colors16bit_[k][0] );
       colors_[k][1] = uint8_t( colors16bit_[k][1] );
       colors_[k][2] = uint8_t( colors16bit_[k][2] );
+    }
+  }
+  void copySphericalHarmonicsRGB16ToRGB10() {
+    if ( hasSphericalHarmonics() ) {
+      for ( size_t k = 0; k < getPointCount(); k++ ) {
+        for ( int l = 0; l < 16; l++ ) {
+          sphericalHarmonics_[k][l][0] = sphericalHarmonics16bit_[k][l][0];
+          sphericalHarmonics_[k][l][1] = sphericalHarmonics16bit_[k][l][1];
+          sphericalHarmonics_[k][l][2] = sphericalHarmonics16bit_[k][l][2];
+        }
+      }
+    }
+  }
+  void copyOpacitiesRGB16ToRGB10() {
+    if ( hasOpacities() ) {
+      for ( size_t k = 0; k < getPointCount(); k++ ) {
+        opacities_[k][0] = opacities16bit_[k][0];
+        opacities_[k][1] = opacities16bit_[k][1];
+        opacities_[k][2] = opacities16bit_[k][2];
+      }
+    }
+  }
+  void copyScalesRGB16ToRGB10() {
+    if ( hasScales() ) {
+      for ( size_t k = 0; k < getPointCount(); k++ ) {
+        scales_[k][0] = scales16bit_[k][0];
+        scales_[k][1] = scales16bit_[k][1];
+        scales_[k][2] = scales16bit_[k][2];
+      }
+    }
+  }
+  void copyRotationsRGB16ToRGB10() {
+    if ( hasRotations() ) {
+      for ( size_t k = 0; k < getPointCount(); k++ ) {
+        for ( int l = 0; l < 2; l++ ) {
+          rotations_[k][l][0] = rotations16bit_[k][l][0];
+          rotations_[k][l][1] = rotations16bit_[k][l][1];
+          rotations_[k][l][2] = rotations16bit_[k][l][2];
+        }
+      }
     }
   }
   void fillColor( PCCColor3B color = {0, 0, 0} ) {
@@ -269,6 +357,333 @@ class PCCPointSet3 {
     normals_[idx] = value;
   }
 
+  bool hasSphericalHarmonics() const { return withSphericalHarmonics_; }
+  void addSphericalHarmonics() {
+    withSphericalHarmonics_ = true;
+    sphericalHarmonics_.resize( getPointCount() );
+    for ( int i = 0; i < getPointCount(); i++ ) { sphericalHarmonics_[i].resize( 16 ); }
+  }
+  void removeSphericalHarmonics() {
+    withSphericalHarmonics_ = false;
+    sphericalHarmonics_.resize( 0 );
+  }
+  std::vector<std::vector<PCCAttribute16bit>>& getSphericalHarmonics() { return sphericalHarmonics_; }
+  std::vector<std::vector<PCCAttribute16bit>>& getSphericalHarmonic() { return sphericalHarmonics_; }
+  std::vector<PCCAttribute16bit>&           getSphericalHarmonic( const size_t index ) {
+    assert( index < getPointCount() && withSphericalHarmonics_ );
+    return sphericalHarmonics_[index];
+  }
+  std::vector<PCCAttribute16bit> getSphericalHarmonic( const size_t index ) const {
+    assert( index < getPointCount() && withSphericalHarmonics_ );
+    return sphericalHarmonics_[index];
+  }
+  void setSphericalHarmonic( const size_t index, const std::vector<PCCAttribute16bit> sphericalHarmonic ) {
+    assert( index < getPointCount() && withSphericalHarmonics_ );
+    sphericalHarmonics_[index] = sphericalHarmonic;
+  }
+  void setSphericalHarmonic( const size_t index, const size_t partIndex, const PCCAttribute16bit sphericalHarmonic ) {
+    assert( index < getPointCount() && withSphericalHarmonics_ && partIndex < 16 );
+    sphericalHarmonics_[index][partIndex] = sphericalHarmonic;
+  }
+  void fillSphericalHarmonic( PCCAttribute16bit attribute = { 0, 0, 0 } ) {
+    std::vector<PCCAttribute16bit> attributes( 16, attribute );
+    for ( size_t k = 0; k < getPointCount(); k++ ) { sphericalHarmonics_[k] = attributes; }
+  }
+  void fillSphericalHarmonic( int index, PCCAttribute16bit attribute = { 0, 0, 0 } ) {
+    assert( index < 16 );
+    for ( size_t k = 0; k < getPointCount(); k++ ) { sphericalHarmonics_[k][index] = attribute; }
+  }
+
+  bool hasOpacities() const { return withOpacities_; }
+  void addOpacities() {
+    withOpacities_ = true;
+    opacities_.resize( getPointCount() );
+  }
+  void removeOpacities() {
+    withOpacities_ = false;
+    opacities_.resize( 0 );
+  }
+  std::vector<PCCAttribute16bit>& getOpacities() { return opacities_; }
+  std::vector<PCCAttribute16bit>& getOpacity() { return opacities_; }
+  PCCAttribute16bit&           getOpacity( const size_t index ) {
+    assert( index < opacities_.size() && withOpacities_ );
+    return opacities_[index];
+  }
+  PCCAttribute16bit getOpacity( const size_t index ) const {
+    assert( index < opacities_.size() && withOpacities_ );
+    return opacities_[index];
+  }
+  void setOpacity( const size_t index, const PCCAttribute16bit opacity ) {
+    assert( index < opacities_.size() && withOpacities_ );
+    opacities_[index] = opacity;
+  }
+  void fillOpacity( PCCAttribute16bit attribute = { 0, 0, 0 } ) { 
+    for ( size_t k = 0; k < getPointCount(); k++ ) { opacities_[k] = attribute; }
+  }
+
+  bool hasScales() const { return withScales_; }
+  void addScales() {
+    withScales_ = true;
+    scales_.resize( getPointCount() );
+  }
+  void removeScales() {
+    withScales_ = false;
+    scales_.resize( 0 );
+  }
+  std::vector<PCCAttribute16bit>& getScales() { return scales_; }
+  std::vector<PCCAttribute16bit>& getScale() { return scales_; }
+  PCCAttribute16bit&           getScale( const size_t index ) {
+    assert( index < getPointCount() && withScales_ );
+    return scales_[index];
+  }
+  PCCAttribute16bit getScale( const size_t index ) const {
+    assert( index < getPointCount() && withScales_ );
+    return scales_[index];
+  }
+  void setScale( const size_t index, const PCCAttribute16bit scale ) {
+    assert( index < getPointCount() && withScales_ );
+    scales_[index] = scale;
+  }
+  void fillScale( PCCAttribute16bit attribute = { 0, 0, 0 } ) {
+    for ( size_t k = 0; k < getPointCount(); k++ ) { scales_[k] = attribute; }
+  }
+
+  bool hasRotations() const { return withRotations_; }
+  void addRotations() {
+    withRotations_ = true;
+    rotations_.resize( getPointCount() );
+    for ( int i = 0; i < getPointCount(); i++ ) { rotations_[i].resize( 2 ); }
+  }
+  void removeRotations() {
+    withRotations_ = false;
+    rotations_.resize( 0 );
+  }
+  std::vector<std::vector<PCCAttribute16bit>>& getRotations() { return rotations_; }
+  std::vector<std::vector<PCCAttribute16bit>>& getRotation() { return rotations_; }
+  std::vector<PCCAttribute16bit>&              getRotation( const size_t index ) {
+    assert( index < getPointCount() && withRotations_ );
+    return rotations_[index];
+  }
+  std::vector<PCCAttribute16bit> getRotation( const size_t index ) const {
+    assert( index < getPointCount() && withRotations_ );
+    return rotations_[index];
+  }
+  void setRotation( const size_t index, const std::vector<PCCAttribute16bit> rotation ) {
+    assert( index < getPointCount() && withRotations_ );
+    rotations_[index] = rotation;
+  }
+  void setRotation( const size_t index, const size_t partIndex, const PCCAttribute16bit rotation ) {
+    assert( index < getPointCount() && withRotations_ && partIndex < 2 );
+    rotations_[index][partIndex] = rotation;
+  }
+  void fillRotation( PCCAttribute16bit attribute = { 0, 0, 0 } ) {
+    std::vector<PCCAttribute16bit> attributes( 2, attribute );
+    for ( size_t k = 0; k < getPointCount(); k++ ) { rotations_[k] = attributes; }
+  }
+  void fillRotation( int index, PCCAttribute16bit attribute = { 0, 0, 0 } ) {
+    assert( index < 2 );
+    for ( size_t k = 0; k < getPointCount(); k++ ) { rotations_[k][index] = attribute; }
+  }
+
+  bool hasAttributeGS( const TransferAttributeType attributeType ) const {
+    if ( attributeType == TRAN_ROTATION0 || attributeType == TRAN_ROTATION1 )
+      return withRotations_;
+    else if ( attributeType == TRAN_SCALE )
+      return withScales_;
+    else if ( attributeType == TRAN_OPACITY )
+      return withOpacities_;
+    else if ( attributeType >= TRAN_SH0 && attributeType <= TRAN_SH15 )
+      return withSphericalHarmonics_;
+  }
+  void fillAttributeGS( const TransferAttributeType attributeType, PCCAttribute16bit attribute = { 0, 0, 0 } ) {
+    if ( attributeType == TRAN_ROTATION0 || attributeType == TRAN_ROTATION1 )
+      fillRotation( int( attributeType - TRAN_ROTATION0 ), attribute );
+    else if ( attributeType == TRAN_SCALE )
+      fillScale( attribute );
+    else if ( attributeType == TRAN_OPACITY )
+      fillOpacity( attribute );
+    else if ( attributeType >= TRAN_SH0 && attributeType <= TRAN_SH15 )
+      fillSphericalHarmonic( int( attributeType - TRAN_SH0 ), attribute );
+  }
+
+  void addSphericalHarmonics16bit() {
+    withSphericalHarmonics_ = true;
+    sphericalHarmonics16bit_.resize( getPointCount() );
+    for ( int i = 0; i < getPointCount(); i++ ) { sphericalHarmonics16bit_[i].resize( 16 ); }
+  }
+  void removeSphericalHarmonics16bit() {
+    withSphericalHarmonics_ = false;
+    sphericalHarmonics16bit_.resize( 0 );
+  }
+  std::vector<std::vector<PCCAttribute16bit>>& getSphericalHarmonics16bit() { return sphericalHarmonics16bit_; }
+  std::vector<PCCAttribute16bit>&              getSphericalHarmonic16bit( const size_t index ) {
+    assert( index < getPointCount() && withSphericalHarmonics_ );
+    return sphericalHarmonics16bit_[index];
+  }
+  std::vector<PCCAttribute16bit> getSphericalHarmonic16bit( const size_t index ) const {
+    assert( index < getPointCount() && withSphericalHarmonics_ );
+    return sphericalHarmonics16bit_[index];
+  }
+  void setSphericalHarmonic16bit( const size_t index, const std::vector<PCCAttribute16bit> sphericalHarmonic ) {
+    assert( index < getPointCount() && withSphericalHarmonics_ );
+    sphericalHarmonics16bit_[index] = sphericalHarmonic;
+  }
+  void setSphericalHarmonic16bit( const size_t            index,
+                                  const size_t            partIndex,
+                                  const PCCAttribute16bit sphericalHarmonic ) {
+    assert( index < getPointCount() && withSphericalHarmonics_ && partIndex < 16 );
+    sphericalHarmonics16bit_[index][partIndex] = sphericalHarmonic;
+  }
+  void addOpacities16bit() {
+    withOpacities_ = true;
+    opacities16bit_.resize( getPointCount() );
+  }
+  void removeOpacities16bit() {
+    withOpacities_ = false;
+    opacities16bit_.resize( 0 );
+  }
+  std::vector<PCCAttribute16bit>& getOpacities16bit() { return opacities16bit_; }
+  PCCAttribute16bit&              getOpacity16bit( const size_t index ) {
+    assert( index < opacities_.size() && withOpacities_ );
+    return opacities16bit_[index];
+  }
+  PCCAttribute16bit getOpacity16bit( const size_t index ) const {
+    assert( index < opacities16bit_.size() && withOpacities_ );
+    return opacities16bit_[index];
+  }
+  void setOpacity16bit( const size_t index, const PCCAttribute16bit opacity ) {
+    assert( index < opacities16bit_.size() && withOpacities_ );
+    opacities16bit_[index] = opacity;
+  }
+
+  void addScales16bit() {
+    withScales_ = true;
+    scales16bit_.resize( getPointCount() );
+  }
+  void removeScales16bit() {
+    withScales_ = false;
+    scales16bit_.resize( 0 );
+  }
+  std::vector<PCCAttribute16bit>& getScales16bit() { return scales16bit_; }
+  PCCAttribute16bit&              getScale16bit( const size_t index ) {
+    assert( index < getPointCount() && withScales_ );
+    return scales16bit_[index];
+  }
+  PCCAttribute16bit getScale16bit( const size_t index ) const {
+    assert( index < getPointCount() && withScales_ );
+    return scales16bit_[index];
+  }
+  void setScale16bit( const size_t index, const PCCAttribute16bit scale ) {
+    assert( index < getPointCount() && withScales_ );
+    scales16bit_[index] = scale;
+  }
+
+  void addRotations16bit() {
+    withRotations_ = true;
+    rotations16bit_.resize( getPointCount() );
+    for ( int i = 0; i < getPointCount(); i++ ) { rotations16bit_[i].resize( 2 ); }
+  }
+  void removeRotations16bit() {
+    withRotations_ = false;
+    rotations16bit_.resize( 0 );
+  }
+  std::vector<std::vector<PCCAttribute16bit>>& getRotations16bit() { return rotations16bit_; }
+  std::vector<PCCAttribute16bit>&              getRotation16bit( const size_t index ) {
+    assert( index < getPointCount() && withRotations_ );
+    return rotations16bit_[index];
+  }
+  std::vector<PCCAttribute16bit> getRotation16bit( const size_t index ) const {
+    assert( index < getPointCount() && withRotations_ );
+    return rotations16bit_[index];
+  }
+  void setRotation16bit( const size_t index, const std::vector<PCCAttribute16bit> rotation ) {
+    assert( index < getPointCount() && withRotations_ );
+    rotations16bit_[index] = rotation;
+  }
+  void setRotation16bit( const size_t index, const size_t partIndex, const PCCAttribute16bit rotation ) {
+    assert( index < getPointCount() && withRotations_ && partIndex < 2 );
+    rotations16bit_[index][partIndex] = rotation;
+  }
+
+  bool hasAttribute16bitGS( const TransferAttributeType attributeType ) const {
+    if ( attributeType == TRAN_ROTATION0 || attributeType == TRAN_ROTATION1 )
+      return withRotations_;
+    else if ( attributeType == TRAN_SCALE )
+      return withScales_;
+    else if ( attributeType == TRAN_OPACITY )
+      return withOpacities_;
+    else if ( attributeType >= TRAN_SH0 && attributeType <= TRAN_SH15 )
+      return withSphericalHarmonics_;
+  }
+  void addAttribute16bitGS( const TransferAttributeType attributeType ) {
+    if ( attributeType == TRAN_ROTATION0 || attributeType == TRAN_ROTATION1 )
+      addRotations16bit();
+    else if ( attributeType == TRAN_SCALE )
+      addScales16bit();
+    else if ( attributeType == TRAN_OPACITY )
+      addOpacities16bit();
+    else if ( attributeType >= TRAN_SH0 && attributeType <= TRAN_SH15 )
+      addSphericalHarmonics16bit();
+  }
+  PCCAttribute16bit getAttribute16bitGS( const TransferAttributeType attributeType, const size_t index ) const {
+    if ( attributeType == TRAN_ROTATION0 || attributeType == TRAN_ROTATION1 )
+      return getRotation16bit( index )[attributeType - TRAN_ROTATION0];
+    else if ( attributeType == TRAN_SCALE )
+      return getScale16bit( index );
+    else if ( attributeType == TRAN_OPACITY )
+      return getOpacity16bit( index );
+    else if ( attributeType >= TRAN_SH0 && attributeType <= TRAN_SH15 )
+      return getSphericalHarmonic16bit( index )[attributeType - TRAN_SH0];
+  }
+  PCCAttribute16bit& getAttribute16bitGS( const TransferAttributeType attributeType, const size_t index ) {
+    if ( attributeType == TRAN_ROTATION0 || attributeType == TRAN_ROTATION1 )
+      return getRotation16bit( index )[attributeType - TRAN_ROTATION0];
+    else if ( attributeType == TRAN_SCALE )
+      return getScale16bit( index );
+    else if ( attributeType == TRAN_OPACITY )
+      return getOpacity16bit( index );
+    else if ( attributeType >= TRAN_SH0 && attributeType <= TRAN_SH15 )
+      return getSphericalHarmonic16bit( index )[attributeType - TRAN_SH0];
+  }
+  void setAttribute16bitGS( const TransferAttributeType attributeType,
+                            const size_t                index,
+                            const PCCAttribute16bit     attribute ) {
+    if ( attributeType == TRAN_ROTATION0 || attributeType == TRAN_ROTATION1 )
+      setRotation16bit( index, size_t( attributeType - TRAN_ROTATION0 ), attribute );
+    else if ( attributeType == TRAN_SCALE )
+      setScale16bit( index, attribute );
+    else if ( attributeType == TRAN_OPACITY )
+      setOpacity16bit( index, attribute );
+    else if ( attributeType >= TRAN_SH0 && attributeType <= TRAN_SH15 )
+      setSphericalHarmonic16bit( index, attributeType - TRAN_SH0, attribute );
+  }
+
+  void setAttribute16bitGS( const int attrTypeId,
+                            const int               attrPartIndex,
+                            const size_t                index,
+                            const PCCAttribute16bit     attribute ) {
+    if ( attrTypeId == 7 )
+      setRotation16bit( index, attrPartIndex, attribute );
+    else if ( attrTypeId == 6 )
+      setScale16bit( index, attribute );
+    else if ( attrTypeId == 2 )
+      setOpacity16bit( index, attribute );
+    else if ( attrTypeId == 5 )
+      setSphericalHarmonic16bit( index, attrPartIndex, attribute );
+  }
+
+  uint32_t getToSrcIdx( const size_t index ) {
+    assert( index < getPointCount() );
+    return toSrcIdx_[index];
+  }
+
+  void setToSrcIdx( const size_t index, const uint32_t idx ) {
+    assert( index < getPointCount() );
+    toSrcIdx_[index] = idx;
+  }
+
+  std::vector<uint32_t>& getToSrcIdx() { return toSrcIdx_; }
+
   void trace() {
     size_t pointCount = getPointCount();
     printf( "Point cloud of %zu points : \n", pointCount );
@@ -302,6 +717,25 @@ class PCCPointSet3 {
                        double        maxColorDist2Bwd                        = 10000.0,
                        const bool    excludeColorOutlier                     = false,
                        const double  thresholdColorOutlierDist               = 10.0 ) const;
+
+  void transferAttributes( PCCPointSet3& target,
+                           const int32_t searchRange,
+                           bool loslessTransferAttributes,
+                           const bool    losslessAttribute                       = false,
+                           const int     numNeighborsColorTransferFwd            = 1,
+                           const int     numNeighborsColorTransferBwd            = 1,
+                           const bool    useDistWeightedAverageFwd               = true,
+                           const bool    useDistWeightedAverageBwd               = true,
+                           const bool    skipAvgIfIdenticalSourcePointPresentFwd = true,
+                           const bool    skipAvgIfIdenticalSourcePointPresentBwd = true,
+                           const double  distOffsetFwd                           = 0.0001,
+                           const double  distOffsetBwd                           = 0.0001,
+                           double        maxGeometryDist2Fwd                     = 10000.0,
+                           double        maxGeometryDist2Bwd                     = 10000.0,
+                           double        maxColorDist2Fwd                        = 10000.0,
+                           double        maxColorDist2Bwd                        = 10000.0,
+                           const bool    excludeColorOutlier                     = false,
+                           const double  thresholdColorOutlierDist               = 10.0 ) const;
 
   bool transferColors16bitBP( PCCPointSet3& target,
                               const int     filterType,
@@ -364,6 +798,10 @@ class PCCPointSet3 {
 
   bool transferColorWeight( PCCPointSet3& target, const double bestColorSearchStep = 0.1 );
 
+  bool transferAttributeWeight( PCCPointSet3&               target,
+                                const TransferAttributeType attributeType,
+                                const double                bestColorSearchStep = 0.1 );
+
   size_t getPointCount() const { return positions_.size(); }
   void   resize( const size_t size ) {
     positions_.resize( size );
@@ -377,6 +815,31 @@ class PCCPointSet3 {
     boundaryPointTypes_.resize( size );
     pointPatchIndexes_.resize( size );
     parentPointIndex_.resize( size );
+    toSrcIdx_.resize( size );
+    if ( hasSphericalHarmonics() ) {
+      sphericalHarmonics_.resize( size );
+      sphericalHarmonics16bit_.resize( size );
+      for ( int i = 0; i < getPointCount(); i++ ) {
+        sphericalHarmonics_[i].resize( 16 );
+        sphericalHarmonics16bit_[i].resize( 16 );
+      }
+    }
+    if ( hasOpacities() ) {
+      opacities_.resize( size );
+      opacities16bit_.resize( size );
+    }
+    if ( hasScales() ) {
+      scales_.resize( size );
+      scales16bit_.resize( size );
+    }
+    if ( hasRotations() ) {
+      rotations_.resize( size );
+      rotations16bit_.resize( size );
+      for ( int i = 0; i < getPointCount(); i++ ) {
+        rotations_[i].resize( 2 );
+        rotations16bit_[i].resize( 2 );
+      }
+    }
   }
   void reserve( const size_t size ) {
     positions_.reserve( size );
@@ -389,6 +852,30 @@ class PCCPointSet3 {
     boundaryPointTypes_.reserve( size );
     pointPatchIndexes_.reserve( size );
     parentPointIndex_.reserve( size );
+    if ( hasSphericalHarmonics() ) {
+      sphericalHarmonics_.reserve( size );
+      sphericalHarmonics16bit_.reserve( size );
+      for ( int i = 0; i < getPointCount(); i++ ) {
+        sphericalHarmonics_[i].reserve( 16 );
+        sphericalHarmonics16bit_[i].reserve( 16 );
+      }
+    }
+    if ( hasOpacities() ) {
+      opacities_.reserve( size );
+      opacities16bit_.reserve( size );
+    }
+    if ( hasScales() ) {
+      scales_.reserve( size );
+      scales16bit_.reserve( size );
+    }
+    if ( hasRotations() ) {
+      rotations_.reserve( size );
+      rotations16bit_.reserve( size );
+      for ( int i = 0; i < getPointCount(); i++ ) {
+        rotations_[i].reserve( 16 );
+        rotations16bit_[i].reserve( 16 );
+      }
+    }
   }
   void clear() {
     positions_.clear();
@@ -400,6 +887,14 @@ class PCCPointSet3 {
     pointPatchIndexes_.clear();
     parentPointIndex_.clear();
     normals_.clear();
+    sphericalHarmonics_.clear();
+    opacities_.clear();
+    scales_.clear();
+    rotations_.clear();
+    sphericalHarmonics16bit_.clear();
+    opacities16bit_.clear();
+    scales16bit_.clear();
+    rotations16bit_.clear();
   }
   size_t addPoint( const PCCPoint3D& position ) {
     const size_t index = getPointCount();
@@ -442,6 +937,10 @@ class PCCPointSet3 {
     std::swap( ( *this )[index1], ( *this )[index2] );
     if ( hasColors() ) { std::swap( getColor( index1 ), getColor( index2 ) ); }
     if ( hasReflectances() ) { std::swap( getReflectance( index1 ), getReflectance( index2 ) ); }
+    if ( hasSphericalHarmonics() ) { std::swap( getSphericalHarmonic( index1 ), getSphericalHarmonic( index2 ) ); }
+    if ( hasOpacities() ) { std::swap( getOpacity( index1 ), getOpacity( index2 ) ); }
+    if ( hasScales() ) { std::swap( getScale( index1 ), getScale( index2 ) ); }
+    if ( hasRotations() ) { std::swap( getRotation( index1 ), getRotation( index2 ) ); }
     if ( PCC_SAVE_POINT_TYPE ) { std::swap( getType( index1 ), getType( index2 ) ); }
   }
   PCCPoint3D computeCentroid() const;
@@ -501,6 +1000,16 @@ class PCCPointSet3 {
   void                 reorder();
   void                 reorder( PCCPointSet3& newPointcloud, bool dropDuplicates );
   void                 swap( PCCPointSet3& newPointcloud );
+  int                  getAttributesCount() const {
+    int AttributesCount = 0;
+    AttributesCount += withColors_;
+    AttributesCount += withReflectances_;
+    AttributesCount += withSphericalHarmonics_;
+    AttributesCount += withOpacities_;
+    AttributesCount += withScales_;
+    AttributesCount += withRotations_;
+    return AttributesCount;
+  }
 
  private:
   void distance( const PCCPointSet3& pointcloud,
@@ -529,6 +1038,22 @@ class PCCPointSet3 {
   bool                                   withNormals_;
   bool                                   withColors_;
   bool                                   withReflectances_;
+
+  std::vector<std::vector<PCCAttribute16bit>>    rotations_;
+  std::vector<PCCAttribute16bit>                 scales_;
+  std::vector<std::vector<PCCAttribute16bit>>    sphericalHarmonics_;
+  std::vector<PCCAttribute16bit>                 opacities_;
+
+  std::vector<std::vector<PCCAttribute16bit>>    rotations16bit_;
+  std::vector<PCCAttribute16bit>                 scales16bit_;
+  std::vector<std::vector<PCCAttribute16bit>>    sphericalHarmonics16bit_;
+  std::vector<PCCAttribute16bit>                 opacities16bit_;
+  bool                                           withSphericalHarmonics_;
+  bool                                           withRotations_;
+  bool                                           withScales_;
+  bool                                           withOpacities_;
+
+  std::vector<uint32_t> toSrcIdx_;
 };
 }  // namespace pcc
 

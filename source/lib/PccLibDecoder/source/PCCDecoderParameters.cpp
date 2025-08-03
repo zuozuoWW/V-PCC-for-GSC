@@ -104,10 +104,6 @@ bool PCCDecoderParameters::check() {
     ret = false;
     std::cerr << "compressedStreamPath not set or exist\n";
   }
-  if ( inverseColorSpaceConversionConfig_.empty() || !exist( inverseColorSpaceConversionConfig_ ) ) {
-    ret = false;
-    std::cerr << "inverseColorSpaceConversionConfig not set or exist\n";
-  }
   return ret;
 }
 

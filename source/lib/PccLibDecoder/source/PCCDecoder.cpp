@@ -187,12 +187,15 @@ int PCCDecoder::decode( PCCContext& context, PCCGroupOfFrames& reconstructs, int
   if ( ai.getAttributeCount() > 0 ) {
     for ( int attrIndex = 0; attrIndex < ai.getAttributeCount(); attrIndex++ ) {
       int  attributeBitDepth  = ai.getAttribute2dBitdepthMinus1( attrIndex ) + 1;
+      int  attributeBitDepthMP = ai.getAttribute2dBitdepthMinus1( attrIndex ) + 1;
       int  attributeTypeId    = ai.getAttributeTypeId( attrIndex );
       int  attributeDimension = ai.getAttributeDimensionPartitionsMinus1( attrIndex ) + 1;
       auto attributeCodecId =
           getCodedCodecId( context, ai.getAttributeCodecId( attrIndex ), params_.videoDecoderAttributePath_ );
       printf( "CodecId attributeCodecId = %d \n", (int)attributeCodecId );
       for ( int attrPartitionIndex = 0; attrPartitionIndex < attributeDimension; attrPartitionIndex++ ) {
+        printf( "AttrName = %s, AttrIdx = %d, AttrPartIdx = %d, AttrTypeID = %d\n",
+                getAttributeName( attributeTypeId ).c_str(), attrIndex, attrPartitionIndex, attributeTypeId );
         if ( sps.getMultipleMapStreamsPresentFlag( atlasIndex ) ) {
           int sizeAttributeVideo = 0;
           context.getVideoAttributesMultiple().resize( sps.getMapCountMinus1( atlasIndex ) + 1 );
@@ -228,11 +231,11 @@ int PCCDecoder::decode( PCCContext& context, PCCGroupOfFrames& reconstructs, int
           TRACE_PICTURE( "AttrIdx = 0, AttrPartIdx = %d, AttrTypeID = %d, MapIdx = 0, AuxiliaryVideoFlag = 0\n",
                          attrPartitionIndex, attributeTypeId );
           std::cout << "*******Video Decoding: Attribute ********" << std::endl;
-          auto  attributeIndex = static_cast<PCCVideoType>( VIDEO_ATTRIBUTE + attrPartitionIndex );
-          auto& videoBitstream = context.getVideoBitstream( attributeIndex );
+          auto videoType = getAttributeType( attributeTypeId, attrPartitionIndex );
+          auto& videoBitstream = context.getVideoBitstream( videoType );
           printf( " Decode T size = %zu \n", videoBitstream.size() );
           fflush( stdout );
-          videoDecoder.decompress( context.getVideoAttributesMultiple( 0 ),     // video
+          videoDecoder.decompress( context.getVideoAttributesMultiple( attrIndex, attrPartitionIndex )[0],  // video
                                    context,                                     // contexts
                                    path.str(),                                  // path
                                    videoBitstream,                              // bitstream
@@ -251,22 +254,22 @@ int PCCDecoder::decode( PCCContext& context, PCCGroupOfFrames& reconstructs, int
         if ( asps.getRawPatchEnabledFlag() && asps.getAuxiliaryVideoEnabledFlag() &&
              sps.getAuxiliaryVideoPresentFlag( atlasIndex ) ) {
           std::cout << "*******Video Decoding: Aux Attribute ********" << std::endl;
-          auto attributeIndex = static_cast<PCCVideoType>( VIDEO_ATTRIBUTE_RAW + attrPartitionIndex );
+          auto videoType      = getAttributeTypeRaw( attributeTypeId, attrPartitionIndex );
           TRACE_PICTURE( "Attribute\n" );
-          TRACE_PICTURE( "AttrIdx = 0, AttrPartIdx = %d, AttrTypeID = %d, MapIdx = 0, AuxiliaryVideoFlag = 1\n",
-                         attrPartitionIndex, attributeTypeId );
-          auto& videoBitstreamMP    = context.getVideoBitstream( attributeIndex );
+          TRACE_PICTURE( "AttrIdx = %d, AttrPartIdx = %d, AttrTypeID = %d, MapIdx = 0, AuxiliaryVideoFlag = 1\n",
+                         attrIndex, attrPartitionIndex, attributeTypeId );
+          auto& videoBitstreamMP    = context.getVideoBitstream( videoType );
           auto  auxAttributeCodecId = getCodedCodecId( context, ai.getAuxiliaryAttributeCodecId( attrIndex ),
                                                       params_.videoDecoderAttributePath_ );
           printf( "CodecId auxAttributeCodecId = %d \n", (int)auxAttributeCodecId );
-          videoDecoder.decompress( context.getVideoRawPointsAttribute(),        // video
+          videoDecoder.decompress( context.getVideoRawPointsAttribute( attrIndex, attrPartitionIndex ),  // video
                                    context,                                     // contexts
                                    path.str(),                                  // path
                                    videoBitstreamMP,                            // bitstream
                                    params_.byteStreamVideoCoderAttribute_,      // byte stream video coder
                                    auxAttributeCodecId,                         // codecId
                                    params_.videoDecoderAttributePath_,          // decoder path
-                                   attributeBitDepth,                           // output bit depth
+                                   attributeBitDepthMP,                         // output bit depth
                                    params_.keepIntermediateFiles_,              // keep intermediate files
                                    params_.shvcLayerIndex_,                     // SHVC layer index
                                    false,                                       // patch color subsampling
@@ -305,11 +308,12 @@ int PCCDecoder::decode( PCCContext& context, PCCGroupOfFrames& reconstructs, int
          sps.getAuxiliaryVideoPresentFlag( atlasIndex ) ) {
       for ( int attrIndex = 0; attrIndex < ai.getAttributeCount(); attrIndex++ ) {
         int attributeDimensionPartitions = ai.getAttributeDimensionPartitionsMinus1( attrIndex ) + 1;
+        int attrTypeId                   = ai.getAttributeTypeId( attrIndex );
         for ( int attrPartitionIndex = 0; attrPartitionIndex < attributeDimensionPartitions; attrPartitionIndex++ ) {
           printf( "generateRawPointsAttributefromVideo attrIndex = %d attrPartitionIndex = %d \n", attrIndex,
                   attrPartitionIndex );
           fflush( stdout );
-          generateRawPointsAttributefromVideo( context, frameIdx );
+          generateRawPointsAttributefromVideo( context, frameIdx, attrIndex, attrPartitionIndex, attrTypeId );
         }
       }
     }  // getAuxiliaryVideoEnabledFlag()
@@ -354,14 +358,71 @@ int PCCDecoder::decode( PCCContext& context, PCCGroupOfFrames& reconstructs, int
         context[frameIdx].getTitleFrameContext().appendPointToPixel(
             context[frameIdx].getTile( tileIdx ).getPointToPixel() );
       if ( ai.getAttributeCount() > 0 ) {
-        reconstruct.addColors();
-        reconstruct.addColors16bit();
+        reconstruct.removeColors();
+        reconstruct.removeColors16bit();
         for ( size_t attIdx = 0; attIdx < ai.getAttributeCount(); attIdx++ ) {
-          printf( "start colorPointCloud attIdx = %zu / %u ] \n", attIdx, ai.getAttributeCount() );
+          int attrTypeId = ai.getAttributeTypeId( attIdx );
+          if ( attrTypeId == 0 ) {
+            reconstruct.addColors();
+            reconstruct.addColors16bit();
+          } else if ( attrTypeId == 2 ) {
+            reconstruct.addOpacities();
+            reconstruct.addOpacities16bit();
+          } else if ( attrTypeId == 5 ) {
+            reconstruct.addSphericalHarmonics();
+            reconstruct.addSphericalHarmonics16bit();
+          } else if ( attrTypeId == 6 ) {
+            reconstruct.addScales();
+            reconstruct.addScales16bit();
+          } else if ( attrTypeId == 7 ) {
+            reconstruct.addRotations();
+            reconstruct.addRotations16bit();
+          } else {
+            std::cout << "unsupported attribute type ID: " << attrTypeId << " !" << std::endl;
+            exit( 0 );
+          }
+        }
+        for ( size_t attIdx = 0; attIdx < ai.getAttributeCount(); attIdx++ ) {
+          int    attrTypeId         = ai.getAttributeTypeId( attIdx );
+          int    attributeDimension = ai.getAttributeDimensionPartitionsMinus1( attIdx ) + 1;
+          std::string attributeName = getAttributeName(attrTypeId);
+          size_t updatedPointCount;
+          printf( "start colorPointCloud attIdx = [%zu / %u] (%s) \n", attIdx, ai.getAttributeCount(),
+                  attributeName.c_str() );
           fflush( stdout );
-          size_t updatedPointCount  = colorPointCloud( reconstruct, context, tile, absoluteT1List[attIdx],
-                                                      sps.getMultipleMapStreamsPresentFlag( atlasIndex ),
-                                                      ai.getAttributeCount(), accTilePointCount[attIdx], gpcParams );
+          for ( int attrPartIndex = 0; attrPartIndex < attributeDimension; attrPartIndex++ ) {
+            printf( "\tstart colorPointCloud parIdx = [%d / %d] \n", attrPartIndex, attributeDimension );
+            fflush( stdout );
+            if ( attrTypeId == 0 ) {
+              updatedPointCount = colorPointCloud( reconstruct, context, tile, absoluteT1List[attIdx],
+                                                   sps.getMultipleMapStreamsPresentFlag( atlasIndex ),
+                                                   ai.getAttributeCount(), accTilePointCount[attIdx], gpcParams );
+            } else if ( attrTypeId == 2 ) {
+              updatedPointCount = colorPointCloud( reconstruct, context, tile, absoluteT1List[attIdx],
+                                                   sps.getMultipleMapStreamsPresentFlag( atlasIndex ),
+                                                   ai.getAttributeCount(), accTilePointCount[attIdx], gpcParams,
+                                                   TRAN_OPACITY, attIdx, attrPartIndex, attrTypeId );
+            } else if ( attrTypeId == 5 ) {
+              updatedPointCount =
+                  colorPointCloud( reconstruct, context, tile, absoluteT1List[attIdx],
+                                   sps.getMultipleMapStreamsPresentFlag( atlasIndex ), ai.getAttributeCount(), accTilePointCount[attIdx],
+                  gpcParams, TransferAttributeType( TRAN_SH0 + attrPartIndex ), attIdx, attrPartIndex, attrTypeId );
+            } else if ( attrTypeId == 6 ) {
+              updatedPointCount = colorPointCloud( reconstruct, context, tile, absoluteT1List[attIdx],
+                                                   sps.getMultipleMapStreamsPresentFlag( atlasIndex ),
+                                                   ai.getAttributeCount(), accTilePointCount[attIdx], gpcParams,
+                                                   TRAN_SCALE, attIdx, attrPartIndex, attrTypeId );
+            } else if ( attrTypeId == 7 ) {
+              updatedPointCount = colorPointCloud( reconstruct, context, tile, absoluteT1List[attIdx],
+                                                   sps.getMultipleMapStreamsPresentFlag( atlasIndex ),
+                                                   ai.getAttributeCount(), accTilePointCount[attIdx], gpcParams,
+                                                   TransferAttributeType( TRAN_ROTATION0 + attrPartIndex ), attIdx,
+                                                   attrPartIndex, attrTypeId );
+            } else {
+              std::cout << "unsupported attribute type ID: " << attrTypeId << " !" << std::endl;
+              exit( 0 );
+            }
+          }
           accTilePointCount[attIdx] = updatedPointCount;
         }
       }
@@ -464,24 +525,51 @@ int PCCDecoder::decode( PCCContext& context, PCCGroupOfFrames& reconstructs, int
         TRACE_PATCH( " colorSmoothing \n" );
         colorSmoothing( reconstruct, params_.colorTransform_, ppSEIParams );
       }
-      if ( context.getVideoAttributesMultiple( 0 ).getColorFormat() !=
-           PCCCOLORFORMAT::RGB444 ) {  // lossy: convert 16-bit yuv444 to 8-bit RGB444
-        TRACE_PATCH( "lossy: convert 16-bit yuv444 to 8-bit RGB444 (convertYUV16ToRGB8) \n" );
-        reconstruct.convertYUV16ToRGB8();
-      } else {  // lossless: copy 16-bit RGB to 8-bit RGB
-        TRACE_PATCH( "lossy: lossless: copy 16-bit RGB to 8-bit RGB (copyRGB16ToRGB8) \n" );
-        reconstruct.copyRGB16ToRGB8();
+      for ( int attrIndex = 0; attrIndex < ai.getAttributeCount(); attrIndex++ ) {
+        int  attributeTypeId    = ai.getAttributeTypeId( attrIndex );
+        int  attributeDimension = ai.getAttributeDimensionPartitionsMinus1( attrIndex ) + 1;
+        if ( context.getVideoAttributesMultiple( attrIndex, 0 )[0].getColorFormat() != PCCCOLORFORMAT::RGB444 ) {
+          if ( attributeTypeId == 0 ) { //color
+            TRACE_PATCH( "lossy: convert 16-bit yuv444 to 8-bit RGB444 (convertYUV16ToRGB8) \n" );
+            reconstruct.convertYUV16ToRGB8();
+          }  else {
+            std::cout << "unsupported attribute type ID for conversion: " << attributeTypeId << " !" << std::endl;
+            exit( 0 );
+          }
+        } else {
+          if ( attributeTypeId == 0 ) {  // color
+            TRACE_PATCH( "lossy: lossless: copy 16-bit RGB to 8-bit RGB (copyRGB16ToRGB8) \n" );
+            reconstruct.copyRGB16ToRGB8();
+          } else if ( attributeTypeId == 2 ) {  // opacity
+            TRACE_PATCH( "lossy: lossless: copy 16-bit RGB to 10-bit RGB (copyOpacitiesRGB16ToRGB10) \n" );
+            reconstruct.copyOpacitiesRGB16ToRGB10();
+          } else if ( attributeTypeId == 5 ) {  // sh
+            TRACE_PATCH( "lossy: lossless: copy 16-bit RGB to 10-bit RGB (copySphericalHarmonicsRGB16ToRGB10) \n" );
+            reconstruct.copySphericalHarmonicsRGB16ToRGB10();
+          } else if ( attributeTypeId == 6 ) {  // scale
+            TRACE_PATCH( "lossy: lossless: copy 16-bit RGB to 10-bit RGB (copyScalesRGB16ToRGB10) \n" );
+            reconstruct.copyScalesRGB16ToRGB10();
+          } else if ( attributeTypeId == 7 ) {  // rotation
+            TRACE_PATCH( "lossy: lossless: copy 16-bit RGB to 10-bit RGB (copyRotationsRGB16ToRGB10) \n" );
+            reconstruct.copyRotationsRGB16ToRGB10();
+          } else {
+            std::cout << "unsupported attribute type ID: " << attributeTypeId << " !" << std::endl;
+            exit( 0 );
+          }
+        }
       }
     }
-    /*auto tmp = reconstruct.computeChecksum();
-    TRACE_PCFRAME( " MD5 checksum = " );
-    for ( auto& c : tmp ) { TRACE_PCFRAME( "%02x", c ); }
-    TRACE_PCFRAME( "\n" );*/
-    TRACE_RECFRAME( "AtlasFrameIndex = %d\n", frameIdx );
-    auto checksum = reconstructs[frameIdx].computeChecksum( true );
-    TRACE_RECFRAME( " MD5 checksum = " );
-    for ( auto& c : checksum ) { TRACE_RECFRAME( "%02x", c ); }
-    TRACE_RECFRAME( "\n" );
+    if ( !reconstruct.hasSphericalHarmonics() ) {
+      /*auto tmp = reconstruct.computeChecksum();
+      TRACE_PCFRAME( " MD5 checksum = " );
+      for ( auto& c : tmp ) { TRACE_PCFRAME( "%02x", c ); }
+      TRACE_PCFRAME( "\n" );*/
+      TRACE_RECFRAME( "AtlasFrameIndex = %d\n", frameIdx );
+      auto checksum = reconstructs[frameIdx].computeChecksum( true );
+      TRACE_RECFRAME( " MD5 checksum = " );
+      for ( auto& c : checksum ) { TRACE_RECFRAME( "%02x", c ); }
+      TRACE_RECFRAME( "\n" );
+    }
   }
   return 0;
 }

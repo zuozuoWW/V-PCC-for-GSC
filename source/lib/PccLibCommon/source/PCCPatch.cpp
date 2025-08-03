@@ -874,7 +874,7 @@ void PCCPatch::filtering( const int8_t           passesCount,
                           std::vector<PCCPatch>& patches ) {
   const int8_t         localWindowSizeU = filterSize;
   const int32_t        localWindowSizeV = filterSize >> 1;
-  PCCInt16Box3D        boundingBox      = boundingBox_;
+  PCCInt32Box3D        boundingBox      = boundingBox_;
   const int16_t        sizeX            = sizeU0_ * occupancyResolution_;
   const int16_t        sizeY            = sizeV0_ * occupancyResolution_;
   const int16_t        threshold        = log2Threshold * log2Threshold;

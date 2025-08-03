@@ -173,6 +173,19 @@ class PCCCodec {
                           size_t                              accTilePointCount,
                           const GeneratePointCloudParameters& params );
 
+  size_t colorPointCloud( PCCPointSet3&                       reconstruct,
+                          PCCContext&                         context,
+                          PCCFrameContext&                    tile,
+                          const std::vector<bool>&            absoluteT1List,
+                          const size_t                        multipleStreams,
+                          const uint8_t                       attributeCount,
+                          size_t                              accTilePointCount,
+                          const GeneratePointCloudParameters& params,
+                          const TransferAttributeType         attributeType,
+                          const int                           attrIndex,
+                          const int                           attrPartIndex,
+                          const int                           attrTypeId );
+
   void smoothPointCloudPostprocess( PCCPointSet3&                       reconstruct,
                                     const PCCColorTransform             colorTransform,
                                     const GeneratePointCloudParameters& params,
@@ -187,6 +200,17 @@ class PCCCodec {
 
   void generateRawPointsGeometryfromVideo( PCCContext& context, size_t frameIndex );
   void generateRawPointsAttributefromVideo( PCCContext& context, size_t frameIndex );
+  void generateRawPointsAttributefromVideo( PCCContext& context,
+                                            size_t      frameIndex,
+                                            size_t      attrIdx,
+                                            size_t      partIdx,
+                                            size_t      attrTypeId );
+  void generateRawPointsAttributefromVideo( PCCContext&      context,
+                                            PCCFrameContext& tile,
+                                            size_t           frameIndex,
+                                            size_t           attrIdx,
+                                            size_t           partIdx,
+                                            size_t           attrTypeId );
 
   void setLogger( PCCLogger& logger ) { logger_ = &logger; }
 

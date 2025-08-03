@@ -38,6 +38,7 @@
 #include "PCCVideo.h"
 #include "PCCBitstreamCommon.h"
 #include "PCCHighLevelSyntax.h"
+#include "PCCPointSet.h"
 #include <map>
 
 namespace pcc {
@@ -155,11 +156,17 @@ class PCCContext : public PCCHighLevelSyntax {
   std::vector<PCCVideoAttribute>& getVideoAttributesMultiple() {
     return atlasContexts_[atlasIndex_].getVideoAttributeMultiple( 0, 0 );
   }
+  std::vector<PCCVideoAttribute>& getVideoAttributesMultiple( size_t attrIdx, size_t partIdx ) {
+    return atlasContexts_[atlasIndex_].getVideoAttributeMultiple( attrIdx, partIdx );
+  }
   PCCVideoAttribute& getVideoAttributesMultiple( size_t index ) {
     return atlasContexts_[atlasIndex_].getVideoAttributeMultiple( 0, 0, index );
   }
   PCCVideoAttribute& getVideoRawPointsAttribute( size_t atlId, size_t attrIdx, size_t partIdx ) {
     return atlasContexts_[atlId].getVideoAuxAttribute( attrIdx, partIdx );
+  }
+  PCCVideoAttribute& getVideoRawPointsAttribute(size_t attrIdx, size_t partIdx ) {
+    return atlasContexts_[atlasIndex_].getVideoAuxAttribute( attrIdx, partIdx );
   }
   PCCVideoAttribute& getVideoRawPointsAttribute() { return atlasContexts_[atlasIndex_].getVideoAuxAttribute( 0, 0 ); }
 
@@ -196,11 +203,25 @@ class PCCContext : public PCCHighLevelSyntax {
   uint16_t             computeCRC( uint8_t* byteString, size_t size );
   uint32_t             computeCheckSum( uint8_t* byteString, size_t size );
 
+  void setAttributeCount( int value ) { attributeCount_ = value; }
+  int  getAttributeCount() { return attributeCount_; }
+  void setAttributeTypeIds( const PCCPointSet3& source ) {
+    if ( source.hasColors() ) attributeTypeIds.push_back( 0 );
+    if ( source.hasOpacities() ) attributeTypeIds.push_back( 2 );
+    if ( source.hasSphericalHarmonics() ) attributeTypeIds.push_back( 5 );
+    if ( source.hasScales() ) attributeTypeIds.push_back( 6 );
+    if ( source.hasRotations() ) attributeTypeIds.push_back( 7 );
+    return;
+  }
+  std::vector<uint8_t> getAttributeTypeIds() { return attributeTypeIds; }
+
  private:
   PCCVector3<float>            modelOrigin_;
   float                        modelScale_;
   std::vector<PCCAtlasContext> atlasContexts_;
   size_t                       atlasIndex_;
+  int                          attributeCount_;
+  std::vector<uint8_t>         attributeTypeIds;
 };
 };  // namespace pcc
 

@@ -121,7 +121,7 @@ enum PCCCodecId {
 // ******************************************************************* //
 // Global variables
 // ******************************************************************* //
-const int16_t          g_infiniteDepth          = ( std::numeric_limits<int16_t>::max )();
+const int32_t          g_infiniteDepth          = ( std::numeric_limits<int32_t>::max )();
 const int64_t          g_infinitenumber         = ( std::numeric_limits<int64_t>::max )();
 const int32_t          g_invalidPatchIndex      = -1;
 const uint32_t         g_undefined_index        = -1;

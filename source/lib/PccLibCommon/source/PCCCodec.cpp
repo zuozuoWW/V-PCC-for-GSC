@@ -67,7 +67,7 @@ void PCCCodec::smoothPointCloudPostprocess( PCCPointSet3&                       
   if ( params.flagGeometrySmoothing_ ) {
     if ( params.gridSmoothing_ ) {
       // reset for each GOF
-      PCCInt16Box3D boundingBox;
+      PCCInt32Box3D boundingBox;
       boundingBox.min_ = boundingBox.max_ = reconstruct[0];
       for ( int j = 0; j < reconstruct.getPointCount(); j++ ) {
         const PCCPoint3D point = reconstruct[j];
@@ -534,6 +534,9 @@ void PCCCodec::generatePointCloud( PCCPointSet3&                       reconstru
   const size_t blockToPatchWidth     = tile.getWidth() / params.occupancyResolution_;
   const size_t blockToPatchHeight    = tile.getHeight() / params.occupancyResolution_;
   const size_t totalPatchCount       = patches.size();
+
+  auto& pixel2SrcIdx = tile.getPixel2SrcIdx();
+
   uint32_t     patchIndex            = 0;
   const size_t mapCount              = params.mapCountMinus1_ + 1;
   reconstruct.addColors();
@@ -918,12 +921,8 @@ void PCCCodec::generatePointCloud( PCCPointSet3&                       reconstru
           const size_t v1 = tile.getLeftTopYInFrame() + v0 + v;
           if ( numRawPointsAdded < numRawPoints ) {
             rawPoints[numRawPointsAdded][0] = double( frameRawPoint.getValue( 0, u1, v1 ) + rawPointsPatch.u1_ );
-          } else if ( numRawPoints <= numRawPointsAdded && numRawPointsAdded < 2 * numRawPoints ) {
-            rawPoints[numRawPointsAdded - numRawPoints][1] =
-                double( frameRawPoint.getValue( 0, u1, v1 ) + rawPointsPatch.v1_ );
-          } else if ( 2 * numRawPoints <= numRawPointsAdded && numRawPointsAdded < 3 * numRawPoints ) {
-            rawPoints[numRawPointsAdded - 2 * numRawPoints][2] =
-                double( frameRawPoint.getValue( 0, u1, v1 ) + rawPointsPatch.d1_ );
+            rawPoints[numRawPointsAdded][1] = double( frameRawPoint.getValue( 1, u1, v1 ) + rawPointsPatch.v1_ );
+            rawPoints[numRawPointsAdded][2] = double( frameRawPoint.getValue( 2, u1, v1 ) + rawPointsPatch.d1_ );
           }
           numRawPointsAdded++;
         }  // u
@@ -932,9 +931,12 @@ void PCCCodec::generatePointCloud( PCCPointSet3&                       reconstru
       for ( size_t v = 0; v < rawPointsPatch.sizeV_; ++v ) {
         for ( size_t u = 0; u < rawPointsPatch.sizeU_; ++u ) {
           if ( counter < numRawPoints ) {
+            const size_t u1         = tile.getLeftTopXInFrame() + u0 + u;
+            const size_t v1         = tile.getLeftTopYInFrame() + v0 + v;
             const size_t pointIndex = reconstruct.addPoint( rawPoints[counter] );
             reconstruct.setPointPatchIndex( pointIndex, tileIndex, patchIndex );
             reconstruct.setColor( pointIndex, rawPointsColor );
+            reconstruct.setToSrcIdx( pointIndex, pixel2SrcIdx[{ u1, v1 }] );
             partition.push_back( uint32_t( patchIndex ) );
             pointToPixel.emplace_back( u0 + u, v0 + v, 0 );
             counter++;
@@ -1459,6 +1461,186 @@ size_t PCCCodec::colorPointCloud( PCCPointSet3&                       reconstruc
          tile.getTotalNumberOfRawPoints();
 }
 
+size_t PCCCodec::colorPointCloud( PCCPointSet3&                       reconstruct,
+                                  PCCContext&                         context,
+                                  PCCFrameContext&                    tile,
+                                  const std::vector<bool>&            absoluteT1List,
+                                  const size_t                        multipleStreams,
+                                  const uint8_t                       attributeCount,
+                                  size_t                              accTilePointCount,
+                                  const GeneratePointCloudParameters& params,
+                                  const TransferAttributeType         attributeType,
+                                  const int                           attrIndex,
+                                  const int                           attrPartIndex,
+                                  const int                           attrTypeId ) {
+  TRACE_CODEC( "%s \n", "colorPointCloud start" );
+
+  if ( reconstruct.getPointCount() == 0 ) { return accTilePointCount; }
+  reconstruct.fillAttributeGS( attributeType );
+
+#ifdef CODEC_TRACE
+  printChecksum( reconstruct, "colorPointCloud in" );
+#endif
+  auto&        videoAttribute       = context.getVideoAttributesMultiple( attrIndex, attrPartIndex )[0];
+  auto&        videoAttributeFrame1 = context.getVideoAttributesMultiple( attrIndex, attrPartIndex )[1];
+  const size_t mapCount             = params.mapCountMinus1_ + 1;
+  if ( attributeCount == 0 ) {
+    for ( auto& color : reconstruct.getColors() ) {
+      for ( size_t c = 0; c < 3; ++c ) { color[c] = static_cast<uint8_t>( 127 ); }
+    }
+  } else {
+    auto&  pointToPixel      = tile.getPointToPixel();
+    // auto&  color16bit        = reconstruct.getColors16bit();
+    bool   useAuxVideo       = tile.getUseRawPointsSeparateVideo();
+    size_t numOfRawPointGeos = tile.getTotalNumberOfRawPoints();
+    size_t numberOfEOMPoints = tile.getTotalNumberOfEOMPoints();
+    size_t pointCount        = tile.getTotalNumberOfRegularPoints();
+    if ( !useAuxVideo ) { pointCount += numOfRawPointGeos + numberOfEOMPoints; }
+    TRACE_CODEC( "plt.getProfileCodecGroupIdc() = %d \n",
+                 context.getVps().getProfileTierLevel().getProfileCodecGroupIdc() );
+
+    TRACE_CODEC( "vps.getRawPatchEnabledFlag()  = %d \n", context.getVps().getAuxiliaryVideoPresentFlag( 0 ) );
+    TRACE_CODEC( "useAuxVideo                   = %d \n", useAuxVideo );
+    TRACE_CODEC( "numOfRawGeos                  = %zu \n", numOfRawPointGeos );
+    if ( params.enhancedOccupancyMapCode_ ) {
+      TRACE_CODEC( "numberOfRawPointsAndEOMColors = %zu \n", numOfRawPointGeos + numberOfEOMPoints );
+      TRACE_CODEC( "numberOfEOMPoints             = %zu \n", numberOfEOMPoints );
+    }
+    TRACE_CODEC( "pointCount                   = %zu \n", pointCount );
+    TRACE_CODEC( "reconstruct.getPointCount()  = %zu \n", reconstruct.getPointCount() );
+    TRACE_CODEC( "pointToPixel size            = %zu \n", pointToPixel.size() );
+    TRACE_CODEC( "pointLocalReconstruction     = %d \n", params.pointLocalReconstruction_ );
+    TRACE_CODEC( "singleMapPixelInterleaving   = %d \n", params.singleMapPixelInterleaving_ );
+    TRACE_CODEC( "enhancedOccupancyMapCode       = %d \n", params.enhancedOccupancyMapCode_ );
+    TRACE_CODEC( "multipleStreams              = %d \n", multipleStreams );
+    PCCPointSet3        target;
+    PCCPointSet3        source;
+    std::vector<size_t> targetIndex;
+    targetIndex.resize( 0 );
+    target.clear();
+    source.clear();
+    target.addAttribute16bitGS( attributeType );
+    source.addAttribute16bitGS( attributeType );
+    target.resize( reconstruct.getPointCount() );
+    source.resize( reconstruct.getPointCount() );
+    int srcPtsCount = 0;
+    int tgtPtsCount = 0;
+
+    const size_t shift = params.multipleStreams_ ? tile.getFrameIndex() : tile.getFrameIndex() * mapCount;
+    for ( size_t i = accTilePointCount; i < accTilePointCount + pointCount; ++i ) {
+      const PCCVector3<size_t> location = pointToPixel[i - accTilePointCount];
+      const size_t             x        = tile.getLeftTopXInFrame() + location[0];
+      const size_t             y        = tile.getLeftTopYInFrame() + location[1];
+      const size_t             f        = location[2];
+      if ( params.singleMapPixelInterleaving_ ) {
+        if ( ( static_cast<int>( f == 0 && ( x + y ) % 2 == 0 ) | static_cast<int>( f == 1 && ( x + y ) % 2 == 1 ) ) !=
+             0 ) {
+          const auto& image = videoAttribute.getFrame( shift );
+          for ( size_t c = 0; c < 3; ++c ) { reconstruct.getAttribute16bitGS( attributeType,i)[c] = image.getValue( c, x, y );
+          }
+          source[srcPtsCount] = reconstruct[i];
+          source.setAttribute16bitGS( attributeType, srcPtsCount, reconstruct.getAttribute16bitGS( attributeType, i ) );
+          srcPtsCount++;
+        } else {
+          target[tgtPtsCount++] = reconstruct[i];
+          targetIndex.push_back( i );
+        }
+      } else if ( multipleStreams != 0U ) {
+        if ( f == 0 ) {
+          const auto& image = videoAttribute.getFrame( tile.getFrameIndex() );
+          for ( size_t c = 0; c < 3; ++c ) { reconstruct.getAttribute16bitGS( attributeType,i)[c] = image.getValue( c, x, y ); }
+          source[srcPtsCount] = reconstruct[i];
+          source.setAttribute16bitGS( attributeType, srcPtsCount, reconstruct.getAttribute16bitGS( attributeType, i ) );
+          srcPtsCount++;
+        } else {
+          const auto& image0   = videoAttribute.getFrame( tile.getFrameIndex() );
+          const auto& image1   = videoAttributeFrame1.getFrame( tile.getFrameIndex() );
+          uint8_t     numBits  = image0.getDeprecatedColorFormat() == 0 ? 8 : 16;  // or 8
+          double      offset   = ( 1 << ( numBits - 1 ) );
+          double      maxValue = ( 1 << numBits ) - 1;
+          for ( size_t c = 0; c < 3; ++c ) {
+            // reconstruction
+            auto value0 = static_cast<uint16_t>( image0.getValue( c, x, y ) );
+            auto value1 = static_cast<uint16_t>( image1.getValue( c, x, y ) );
+            if ( !absoluteT1List[f] ) {
+              int32_t newValue = value1;
+              newValue -= offset;
+              // clipping the delta value
+              if ( newValue < -offset ) {
+                newValue = -offset;
+              } else if ( newValue > offset - 1 ) {
+                newValue = offset - 1;
+              }
+              newValue += value0;  // add value0
+              reconstruct.getAttribute16bitGS( attributeType,i)[c] =
+                  newValue < 0 ? 0 : ( newValue > maxValue ? maxValue : static_cast<uint16_t>( newValue ) );
+              // clipping to the unsigned 16 bit range
+            } else {
+              reconstruct.getAttribute16bitGS( attributeType,i)[c] = value1;
+            }
+          }
+          source[srcPtsCount] = reconstruct[i];
+          source.setAttribute16bitGS( attributeType, srcPtsCount, reconstruct.getAttribute16bitGS( attributeType, i ) );
+          srcPtsCount++;
+        }
+      } else {
+        if ( f < mapCount ) {
+          const auto& frame = videoAttribute.getFrame( shift + f );
+          for ( size_t c = 0; c < 3; ++c ) { reconstruct.getAttribute16bitGS( attributeType, i )[c] = frame.getValue( c, x, y ); }
+          source[srcPtsCount] = reconstruct[i];
+          source.setAttribute16bitGS( attributeType, srcPtsCount, reconstruct.getAttribute16bitGS( attributeType, i ) );
+          srcPtsCount++;
+        } else {
+          target[tgtPtsCount++] = reconstruct[i];
+          targetIndex.push_back( i );
+        }
+      }
+    }  // i < accTilePointCount+ pointCount;
+
+    source.resize( srcPtsCount );
+    target.resize( tgtPtsCount );
+
+    if ( target.getPointCount() > 0 ) {
+      source.transferAttributeWeight( target, attributeType );
+      for ( size_t i = 0; i < target.getPointCount(); ++i ) {
+        reconstruct.setAttribute16bitGS( attributeType, targetIndex[i],
+                                         target.getAttribute16bitGS( attributeType, i ) );
+      }
+    }
+
+    if ( useAuxVideo ) {
+      if ( attrTypeId == 0 ) {
+        for ( const auto& color : tile.getEOMAttribute() ) { reconstruct.getColors16bit()[pointCount++] = color; }
+        for ( const auto& color : tile.getRawPointsAttribute() ) { reconstruct.getColors16bit()[pointCount++] = color; }
+      } else if ( attrTypeId == 2 ) {  // todo: eom
+        for ( const auto& attribute : tile.getRawPointsOpacities() ) {
+          reconstruct.getAttribute16bitGS( attributeType, pointCount++ ) = attribute;
+        }
+      } else if ( attrTypeId == 5 ) {  // todo: eom
+        for ( const auto& attribute : tile.getRawPointsSphericalHarmonics() ) {
+          reconstruct.getAttribute16bitGS( attributeType, pointCount++ ) = attribute[attrPartIndex];
+        }
+      } else if ( attrTypeId == 6 ) {  // todo: eom
+        for ( const auto& attribute : tile.getRawPointsScales() ) {
+          reconstruct.getAttribute16bitGS( attributeType, pointCount++ ) = attribute;
+        }
+      } else if ( attrTypeId == 7 ) {  // todo: eom
+        for ( const auto& attribute : tile.getRawPointsRotations() ) {
+          reconstruct.getAttribute16bitGS( attributeType, pointCount++ ) = attribute[attrPartIndex];
+        }
+      }
+    }
+  }  // noAtt
+
+#ifdef CODEC_TRACE
+  printChecksum( reconstruct, "colorPointCloud out" );
+  TRACE_CODEC( "%s \n", "colorPointCloud done" );
+#endif
+
+  return accTilePointCount + tile.getTotalNumberOfRegularPoints() + tile.getTotalNumberOfEOMPoints() +
+         tile.getTotalNumberOfRawPoints();
+}
+
 void PCCCodec::generateRawPointsGeometryfromVideo( PCCContext& context, size_t frameIndex ) {
   TRACE_CODEC( "%s \n", "generateRawPointsGeometryfromVideo start" );
   auto& videoRawPointsGeometry = context.getVideoRawPointsGeometry();
@@ -1562,6 +1744,145 @@ void PCCCodec::generateRawPointsAttributefromVideo( PCCContext& context, PCCFram
     }
     assert( rawPatchOffset == numberOfRawPoints );
   }
+  if ( numberOfEOMPoints != 0 ) {
+    size_t eomPatchOffset            = 0;
+    size_t nPixelInCurrentBlockCount = 0;
+    size_t xx = 0, yy = 0;
+    for ( auto& eomPointsPatch : tile.getEomPatches() ) {
+      std::vector<PCCColor3B>& eomAttributes  = tile.getEOMAttribute();
+      size_t                   patchStartPosX = eomPointsPatch.u0_ * eomPointsPatch.occupancyResolution_;
+      size_t                   patchStartPosY = eomPointsPatch.v0_ * eomPointsPatch.occupancyResolution_;
+      size_t                   blockSize    = eomPointsPatch.occupancyResolution_ * eomPointsPatch.occupancyResolution_;
+      size_t                   widthInBlock = width / eomPointsPatch.occupancyResolution_;
+      for ( size_t k = 0; k < eomPointsPatch.eomCount_; k++ ) {
+        size_t nBlock = k / blockSize;
+        size_t uBlock = nBlock % widthInBlock;
+        size_t vBlock = nBlock / widthInBlock;
+        xx            = patchStartPosX + uBlock * eomPointsPatch.occupancyResolution_ +
+             ( nPixelInCurrentBlockCount % eomPointsPatch.occupancyResolution_ );
+        yy = patchStartPosY + vBlock * eomPointsPatch.occupancyResolution_ +
+             ( nPixelInCurrentBlockCount / eomPointsPatch.occupancyResolution_ ) +
+             context[frameIndex].getAuxTileLeftTopY( tile.getTileIndex() );
+        ++nPixelInCurrentBlockCount;
+        if ( nPixelInCurrentBlockCount >= blockSize ) { nPixelInCurrentBlockCount = 0; }
+        eomAttributes[k + eomPatchOffset].r() = image.getValue( 0, xx, yy );
+        eomAttributes[k + eomPatchOffset].g() = image.getValue( 1, xx, yy );
+        eomAttributes[k + eomPatchOffset].b() = image.getValue( 2, xx, yy );
+      }
+      eomPatchOffset += eomPointsPatch.eomCount_;
+    }
+  }
+}
+
+void PCCCodec::generateRawPointsAttributefromVideo( PCCContext& context,
+                                                    size_t      frameIndex,
+                                                    size_t      attrIdx,
+                                                    size_t      partIdx,
+                                                    size_t      attrTypeId ) {
+  auto& videoRawPointsAttribute = context.getVideoRawPointsAttribute( attrIdx, partIdx );
+  videoRawPointsAttribute.resize( context.size() );
+  TRACE_CODEC( "%s \n", "generateRawPointsAttributefromVideo" );
+  for ( size_t tileIdx = 0; tileIdx < context.getFrame( frameIndex ).getNumTilesInAtlasFrame(); tileIdx++ ) {
+    auto& tile = context.getFrame( frameIndex ).getTile( tileIdx );
+    generateRawPointsAttributefromVideo( context, tile, frameIndex, attrIdx, partIdx, attrTypeId );
+    std::cout << "generate raw Points Video (Attribute) frame[" << frameIndex << "] tile[" << tileIdx << "] : "
+              << " #rawPatches: " << tile.getNumberOfRawPointsPatches()
+              << " #rawPoints: " << tile.getTotalNumberOfRawPoints() << " #eomPoints: " << tile.getEomPatches().size()
+              << " #eomPoints: " << tile.getTotalNumberOfEOMPoints() << std::endl;
+  }
+  std::cout << "RawPoints Attribute [done]" << std::endl;
+  TRACE_CODEC( "%s \n", "generateRawPointsAttributefromVideo done" );
+}
+
+void PCCCodec::generateRawPointsAttributefromVideo( PCCContext&      context,
+                                                    PCCFrameContext& tile,
+                                                    size_t           frameIndex,
+                                                    size_t           attrIdx,
+                                                    size_t           partIdx,
+                                                    size_t           attrTypeId ) {
+  auto&                    videoRawPointsAttribute  = context.getVideoRawPointsAttribute( attrIdx, partIdx );
+  auto&                    image                    = videoRawPointsAttribute.getFrame( frameIndex );
+  size_t                   width                    = image.getWidth();
+  size_t                   numberOfEOMPoints        = tile.getTotalNumberOfEOMPoints();
+  size_t                   numberOfRawPoints        = tile.getTotalNumberOfRawPoints();
+  size_t                   numberOfRawPointsPatches = tile.getNumberOfRawPointsPatches();
+
+  if ( attrTypeId == 0 ) {
+    std::vector<PCCColor3B>& rawAttributes = tile.getRawPointsAttribute();
+    rawAttributes.resize( numberOfRawPoints );
+  } else if ( attrTypeId == 2 ) {
+    std::vector<PCCAttribute16bit>& rawAttributes = tile.getRawPointsOpacities();
+    rawAttributes.resize( numberOfRawPoints );
+  } else if ( attrTypeId == 5 ) {
+    std::vector<std::vector<PCCAttribute16bit>>& rawAttributes = tile.getRawPointsSphericalHarmonics();
+    rawAttributes.resize( numberOfRawPoints );
+  } else if ( attrTypeId == 6 ) {
+    std::vector<PCCAttribute16bit>& rawAttributes = tile.getRawPointsScales();
+    rawAttributes.resize( numberOfRawPoints );
+  } else if ( attrTypeId == 7 ) {
+    std::vector<std::vector<PCCAttribute16bit>>& rawAttributes = tile.getRawPointsRotations();
+    rawAttributes.resize( numberOfRawPoints );
+  }  
+  if ( numberOfRawPoints ) {
+    size_t rawPatchOffset = 0;
+    for ( int i = 0; i < numberOfRawPointsPatches; i++ ) {
+      int    pointIndex        = 0;
+      auto&  rawPointsPatch    = tile.getRawPointsPatch( i );
+      size_t numRawColorPoints = rawPointsPatch.getNumberOfRawPoints();
+      rawPointsPatch.sizeV_    = rawPointsPatch.sizeV0_ * rawPointsPatch.occupancyResolution_;
+      rawPointsPatch.sizeU_    = rawPointsPatch.sizeU0_ * rawPointsPatch.occupancyResolution_;
+      printf( "\tgenerateRawPointsAttributeImage:: (u0,v0) %zu,%zu, (sizeU,sizeU) %zux%zu\n", rawPointsPatch.u0_,
+              rawPointsPatch.v0_, rawPointsPatch.sizeU_, rawPointsPatch.sizeV_ );
+      const size_t v0 = rawPointsPatch.v0_ * rawPointsPatch.occupancyResolution_;
+      const size_t u0 = rawPointsPatch.u0_ * rawPointsPatch.occupancyResolution_;
+      for ( size_t v = 0; v < rawPointsPatch.sizeV_; ++v ) {
+        for ( size_t u = 0; u < rawPointsPatch.sizeU_; ++u ) {
+          if ( pointIndex < numRawColorPoints ) {
+            const size_t x = ( u0 + u );
+            const size_t y = ( v0 + v ) + context[frameIndex].getAuxTileLeftTopY( tile.getTileIndex() );
+            assert( x < width && y < image.getHeight() );
+
+            if ( attrTypeId == 0 ) {
+              std::vector<PCCColor3B>& rawAttributes = tile.getRawPointsAttribute();
+              rawAttributes[rawPatchOffset + pointIndex].r() = image.getValue( 0, x, y );
+              rawAttributes[rawPatchOffset + pointIndex].g() = image.getValue( 1, x, y );
+              rawAttributes[rawPatchOffset + pointIndex].b() = image.getValue( 2, x, y );
+            } else if ( attrTypeId == 2 ) {
+              std::vector<PCCAttribute16bit>& rawAttributes = tile.getRawPointsOpacities();
+              rawAttributes[rawPatchOffset + pointIndex].r() = image.getValue( 0, x, y );
+              rawAttributes[rawPatchOffset + pointIndex].g() = image.getValue( 1, x, y );
+              rawAttributes[rawPatchOffset + pointIndex].b() = image.getValue( 2, x, y );
+            } else if ( attrTypeId == 5 ) {
+              std::vector<std::vector<PCCAttribute16bit>>& rawAttributes = tile.getRawPointsSphericalHarmonics();
+              rawAttributes[rawPatchOffset + pointIndex].resize( 16 );
+              rawAttributes[rawPatchOffset + pointIndex][partIdx].r() = image.getValue( 0, x, y );
+              rawAttributes[rawPatchOffset + pointIndex][partIdx].g() = image.getValue( 1, x, y );
+              rawAttributes[rawPatchOffset + pointIndex][partIdx].b() = image.getValue( 2, x, y );
+            } else if ( attrTypeId == 6 ) {
+              std::vector<PCCAttribute16bit>& rawAttributes = tile.getRawPointsScales();
+              rawAttributes[rawPatchOffset + pointIndex].r() = image.getValue( 0, x, y );
+              rawAttributes[rawPatchOffset + pointIndex].g() = image.getValue( 1, x, y );
+              rawAttributes[rawPatchOffset + pointIndex].b() = image.getValue( 2, x, y );
+            } else if ( attrTypeId == 7 ) {
+              std::vector<std::vector<PCCAttribute16bit>>& rawAttributes = tile.getRawPointsRotations();
+              rawAttributes[rawPatchOffset + pointIndex].resize( 2 );
+              rawAttributes[rawPatchOffset + pointIndex][partIdx].r() = image.getValue( 0, x, y );
+              rawAttributes[rawPatchOffset + pointIndex][partIdx].g() = image.getValue( 1, x, y );
+              rawAttributes[rawPatchOffset + pointIndex][partIdx].b() = image.getValue( 2, x, y );
+            }  
+            pointIndex++;
+          } else {
+            break;
+          }
+        }
+      }
+      rawPatchOffset += numRawColorPoints;
+    }
+    assert( rawPatchOffset == numberOfRawPoints );
+  }
+
+  std::vector<PCCColor3B>& eomAttributes = tile.getEOMAttribute();
+  eomAttributes.resize( numberOfEOMPoints );
   if ( numberOfEOMPoints != 0 ) {
     size_t eomPatchOffset            = 0;
     size_t nPixelInCurrentBlockCount = 0;

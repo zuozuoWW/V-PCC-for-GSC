@@ -96,6 +96,8 @@ struct PCCPatchSegmenter3Parameters {
   int              numCutsAlong1stLongestAxis_;
   int              numCutsAlong2ndLongestAxis_;
   int              numCutsAlong3rdLongestAxis_;
+  bool             rawPointsPatch_;
+  bool             onlyRawPatch_;
 };
 
 class PCCPatchSegmenter3 {

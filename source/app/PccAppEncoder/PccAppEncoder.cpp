@@ -177,6 +177,11 @@ bool parseParameters( int                   argc,
       encoderParams.groupOfFramesSize_, 
       "Random access period" )
 
+    ( "attributeBitDepth",
+      encoderParams.attributeBitDepth_,
+      encoderParams.attributeBitDepth_,
+      "Attribute bit depth" )
+
     // colour space conversion
     ( "colorTransform",
       encoderParams.colorTransform_,
@@ -280,6 +285,44 @@ bool parseParameters( int                   argc,
       encoderParams.lambdaRefineSegmentation_,
       encoderParams.lambdaRefineSegmentation_,
       "Controls the smoothness of the patch boundaries  during segmentation  refinement" )
+    ( "onlyRawPatch",
+      encoderParams.onlyRawPatch_,
+      encoderParams.onlyRawPatch_,
+      "Only use Raw patch" )
+    ( "closeGeomPading",
+      encoderParams.closeGeomPading_,
+      encoderParams.closeGeomPading_,
+      "Close geometry pading" )
+    ( "closeAttrPading",
+      encoderParams.closeAttrPading_,
+      encoderParams.closeAttrPading_,
+      "Close attribute pading" )
+
+    ( "attributeScaleConfig",
+      encoderParams.attributeScaleConfig_,
+      encoderParams.attributeScaleConfig_,
+      "HM configuration file for 3DGS scale attribute compression" )
+    ( "attributeOpaticyConfig",
+      encoderParams.attributeOpaticyConfig_,
+      encoderParams.attributeOpaticyConfig_,
+      "HM configuration file for 3DGS opaticy attribute compression" )
+    ( "attributeRotation0Config",
+      encoderParams.attributeRotation0Config_,
+      encoderParams.attributeRotation0Config_,
+      "HM configuration file for 3DGS rotation (x,y,z) attribute compression" )
+    ( "attributeRotation1Config",
+      encoderParams.attributeRotation1Config_,
+      encoderParams.attributeRotation1Config_,
+      "HM configuration file for 3DGS rotation w attribute compression" )
+    ( "attributeShDcConfig",
+      encoderParams.attributeShDcConfig_,
+      encoderParams.attributeShDcConfig_,
+      "HM configuration file for 3DGS SH DC attribute compression" )
+    ( "attributeShAcConfig",
+      encoderParams.attributeShAcConfig_,
+      encoderParams.attributeShAcConfig_,
+      "HM configuration file for 3DGS SH AC attribute compression" )
+
 
     // packing
     ( "minimumImageWidth",
@@ -536,6 +579,26 @@ bool parseParameters( int                   argc,
       encoderParams.auxAttributeQP_,
       encoderParams.auxAttributeQP_,
       "QP for compression of auxiliary attribute video" )
+    ( "auxAttributeScaleQP",
+      encoderParams.auxAttributeScaleQP_,
+      encoderParams.auxAttributeScaleQP_,
+      "QP for compression of auxiliary attribute scale video" )
+    ( "auxAttributeRotationQP",
+      encoderParams.auxAttributeRotationQP_,
+      encoderParams.auxAttributeRotationQP_,
+      "QP for compression of auxiliary attribute rotation video" )
+    ( "auxAttributeShDcQP",
+      encoderParams.auxAttributeShDcQP_,
+      encoderParams.auxAttributeShDcQP_,
+      "QP for compression of auxiliary attribute SH DC video" )
+    ( "auxAttributeShAcQP",
+      encoderParams.auxAttributeShAcQP_,
+      encoderParams.auxAttributeShAcQP_,
+      "QP for compression of auxiliary attribute SH AC video" )
+    ( "auxAttributeOpacityQP",
+      encoderParams.auxAttributeOpacityQP_,
+      encoderParams.auxAttributeOpacityQP_,
+      "QP for compression of auxiliary attribute opacity video" )
     ( "geometryConfig",
       encoderParams.geometryConfig_,
       encoderParams.geometryConfig_,
@@ -588,6 +651,30 @@ bool parseParameters( int                   argc,
       encoderParams.attributeAuxVideoConfig_,
       encoderParams.attributeAuxVideoConfig_,
       "HM configuration file for raw points attribute compression" )
+    ( "attributeScaleMPConfig",
+      encoderParams.attributeScaleAuxVideoConfig_,
+      encoderParams.attributeScaleAuxVideoConfig_,
+      "HM configuration file for raw points attribute scale compression" )
+    ( "attributeRotation0MPConfig",
+      encoderParams.attributeRotation0AuxVideoConfig_,
+      encoderParams.attributeRotation0AuxVideoConfig_,
+      "HM configuration file for raw points attribute rotation xyz compression" )
+    ( "attributeRotation1MPConfig",
+      encoderParams.attributeRotation1AuxVideoConfig_,
+      encoderParams.attributeRotation1AuxVideoConfig_,
+      "HM configuration file for raw points attribute rotation w compression" )
+    ( "attributeShDcMPConfig",
+      encoderParams.attributeShDcAuxVideoConfig_,
+      encoderParams.attributeShDcAuxVideoConfig_,
+      "HM configuration file for raw points attribute SH DC compression" )
+    ( "attributeShAcMPConfig",
+      encoderParams.attributeShAcAuxVideoConfig_,
+      encoderParams.attributeShAcAuxVideoConfig_,
+      "HM configuration file for raw points attribute SH AC compression" )
+    ( "attributeOpacityMPConfig",
+      encoderParams.attributeOpacityAuxVideoConfig_,
+      encoderParams.attributeOpacityAuxVideoConfig_,
+      "HM configuration file for raw points attribute opacity compression" )
 
     // etc
     ( "nbThread",
@@ -1082,7 +1169,8 @@ int compressVideo( const PCCEncoderParameters& encoderParams,
     }
     if ( ret != 0 ) { return ret; }
     if ( !encoderParams.reconstructedDataPath_.empty() ) {
-      reconstructs.write( encoderParams.reconstructedDataPath_, reconstructedFrameNumber );
+      reconstructs.write( encoderParams.reconstructedDataPath_, reconstructedFrameNumber, encoderParams.nbThread_,
+                          false );
     }
     normals.clear();
     sources.clear();
